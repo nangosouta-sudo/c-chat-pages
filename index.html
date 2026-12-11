@@ -1,0 +1,2665 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Cチャット（実験版）</title>
+<style>
+* { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif; }
+body { margin: 0; background: #f0f2f5; display: flex; justify-content: center; align-items: stretch; height: 100vh; overflow: hidden; transition: background 0.5s; position: relative; }
+.page-layout { display: flex; align-items: stretch; justify-content: center; width: 100%; height: 100vh; gap: 10px; padding: 8px 10px; position: relative; z-index: 2; }
+.app-wrapper { flex: 1; max-width: 820px; min-width: 0; order: 2; background: white; display: flex; height: 100%; box-shadow: 0 2px 14px rgba(0,0,0,0.12); border-radius: 12px; overflow: hidden; position: relative; transition: box-shadow 0.4s, border-color 0.4s; }
+
+/* 夜20:00〜22:00 盛り上がりタイム（ナイト・ゴールデン演出） */
+body.night-prime {
+  background: radial-gradient(circle at 20% 10%, #1e1b4b 0%, #0f172a 48%, #090d16 100%);
+}
+body.night-prime .app-wrapper,
+body.night-prime .board-panel {
+  border: 2px solid #f59e0b;
+  box-shadow: 0 0 26px rgba(251, 191, 36, 0.32), 0 0 6px rgba(253, 224, 71, 0.5), 0 8px 24px rgba(0, 0, 0, 0.42);
+}
+
+/* 最高潮（100件以上）時の後ろの虹色背景ライト演出 */
+body.night-prime.night-fever-rainbow::before {
+  content: "";
+  position: fixed;
+  inset: -40%;
+  z-index: 0;
+  pointer-events: none;
+  background: conic-gradient(
+    from 0deg at 50% 50%,
+    rgba(244, 63, 94, 0.48),
+    rgba(249, 115, 22, 0.48),
+    rgba(234, 179, 8, 0.48),
+    rgba(16, 185, 129, 0.48),
+    rgba(6, 182, 212, 0.50),
+    rgba(59, 130, 246, 0.50),
+    rgba(168, 85, 247, 0.50),
+    rgba(236, 72, 153, 0.48),
+    rgba(244, 63, 94, 0.48)
+  );
+  filter: blur(50px);
+  animation: rainbowAuroraSpin 12s linear infinite, rainbowAuroraPulse 4s ease-in-out infinite alternate;
+}
+body.night-prime.night-fever-rainbow::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 16% 20%, rgba(255, 105, 180, 0.38), transparent 44%),
+    radial-gradient(circle at 84% 22%, rgba(56, 189, 248, 0.40), transparent 46%),
+    radial-gradient(circle at 50% 88%, rgba(250, 204, 21, 0.38), transparent 48%),
+    radial-gradient(circle at 22% 80%, rgba(52, 211, 153, 0.36), transparent 44%),
+    radial-gradient(circle at 80% 80%, rgba(192, 132, 252, 0.40), transparent 44%);
+  animation: rainbowSpotShimmer 4.5s ease-in-out infinite alternate;
+}
+@keyframes rainbowAuroraSpin {
+  0% { transform: rotate(0deg) scale(1.06); }
+  100% { transform: rotate(360deg) scale(1.06); }
+}
+@keyframes rainbowAuroraPulse {
+  0% { opacity: 0.7; }
+  100% { opacity: 1; }
+}
+@keyframes rainbowSpotShimmer {
+  0% { opacity: 0.6; transform: scale(0.98); }
+  100% { opacity: 1; transform: scale(1.04); }
+}
+body.night-prime.night-fever-rainbow .app-wrapper,
+body.night-prime.night-fever-rainbow .board-panel {
+  border-color: #fde047;
+  animation: rainbowFrameGlow 5.5s linear infinite;
+}
+@keyframes rainbowFrameGlow {
+  0%   { box-shadow: 0 0 34px rgba(244, 63, 94, 0.62), 0 0 14px rgba(253, 224, 71, 0.65), 0 8px 26px rgba(0,0,0,0.45); }
+  20%  { box-shadow: 0 0 34px rgba(245, 158, 11, 0.65), 0 0 14px rgba(253, 224, 71, 0.65), 0 8px 26px rgba(0,0,0,0.45); }
+  40%  { box-shadow: 0 0 34px rgba(16, 185, 129, 0.62), 0 0 14px rgba(167, 243, 208, 0.65), 0 8px 26px rgba(0,0,0,0.45); }
+  60%  { box-shadow: 0 0 34px rgba(56, 189, 248, 0.65), 0 0 14px rgba(186, 230, 253, 0.65), 0 8px 26px rgba(0,0,0,0.45); }
+  80%  { box-shadow: 0 0 34px rgba(168, 85, 247, 0.65), 0 0 14px rgba(233, 213, 255, 0.65), 0 8px 26px rgba(0,0,0,0.45); }
+  100% { box-shadow: 0 0 34px rgba(244, 63, 94, 0.62), 0 0 14px rgba(253, 224, 71, 0.65), 0 8px 26px rgba(0,0,0,0.45); }
+}
+body.night-prime.night-fever-rainbow .night-hype-pill {
+  background: linear-gradient(90deg, #ff6b6b, #feca57, #1dd1a1, #54a0ff, #a29bfe, #ff6b6b);
+  background-size: 220% 100%;
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  animation: rainbowPillFlow 3.5s linear infinite;
+}
+@keyframes rainbowPillFlow {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 220% 50%; }
+}
+
+body.night-prime:not(.theme-spring):not(.theme-summer):not(.theme-autumn):not(.theme-winter):not(.theme-christmas) .header,
+body.night-prime:not(.theme-spring):not(.theme-summer):not(.theme-autumn):not(.theme-winter):not(.theme-christmas) .board-header:not(.admin-active) {
+  background: linear-gradient(90deg, #090d16 0%, #1e3a8a 45%, #1d4ed8 80%, #b45309 100%);
+  border-bottom: 2px solid #fbbf24;
+}
+body.night-prime:not(.theme-spring):not(.theme-summer):not(.theme-autumn):not(.theme-winter):not(.theme-christmas) .sidebar-header:not(.admin-mode) {
+  background: linear-gradient(135deg, #090d16 0%, #1e3a8a 100%);
+  border-bottom: 1.5px solid #fbbf24;
+}
+body.night-prime:not(.theme-spring):not(.theme-summer):not(.theme-autumn):not(.theme-winter):not(.theme-christmas) .room-item.active {
+  background: linear-gradient(90deg, #1d4ed8 0%, #0284c7 100%);
+  border-color: #fbbf24;
+  box-shadow: 0 2px 8px rgba(251, 191, 36, 0.28);
+}
+body.night-prime:not(.theme-spring):not(.theme-summer):not(.theme-autumn):not(.theme-winter):not(.theme-christmas) .mine .bubble {
+  background: linear-gradient(135deg, #1e40af 0%, #0284c7 60%, #0369a1 100%);
+  border: 1.5px solid rgba(253, 224, 71, 0.72);
+  box-shadow: 0 3px 10px rgba(245, 158, 11, 0.28);
+  position: relative;
+  overflow: hidden;
+}
+body.night-prime:not(.theme-spring):not(.theme-summer):not(.theme-autumn):not(.theme-winter):not(.theme-christmas) .mine .bubble::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -120%;
+  width: 70%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(254, 240, 138, 0.24), transparent);
+  transform: skewX(-22deg);
+  animation: goldShimmer 4.5s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes goldShimmer {
+  0%, 55% { left: -120%; }
+  100% { left: 160%; }
+}
+body.night-prime .others .bubble {
+  border: 1px solid rgba(251, 191, 36, 0.42);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
+}
+body.night-prime:not(.theme-christmas) .btn-send {
+  background: linear-gradient(135deg, #d97706 0%, #f59e0b 55%, #b45309 100%);
+  color: #ffffff;
+  border: 1px solid #fde68a;
+  box-shadow: 0 2px 8px rgba(245, 158, 11, 0.4);
+}
+body.night-prime:not(.theme-christmas) .btn-send:hover {
+  filter: brightness(1.08);
+}
+body.night-prime .msg-row {
+  animation: nightMsgPop 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes nightMsgPop {
+  0% { transform: translateY(5px) scale(0.98); opacity: 0.7; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+/* 夜20-22時 専用ロイヤルバナー */
+#night-prime-banner {
+  display: none;
+  background: linear-gradient(90deg, #0f172a 0%, #1e293b 30%, #78350f 50%, #1e293b 70%, #0f172a 100%);
+  color: #fef08a;
+  font-size: 11.5px;
+  font-weight: bold;
+  padding: 5px 12px;
+  border-bottom: 1.5px solid #f59e0b;
+  position: relative;
+  z-index: 6;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  letter-spacing: 0.03em;
+  box-shadow: inset 0 0 12px rgba(251, 191, 36, 0.22);
+}
+body.night-prime #night-prime-banner { display: flex; }
+.night-hype-pill {
+  background: linear-gradient(90deg, #f59e0b, #fbbf24);
+  color: #451a03;
+  padding: 1px 9px;
+  border-radius: 10px;
+  font-size: 10.5px;
+  font-weight: bold;
+  box-shadow: 0 0 8px rgba(251, 191, 36, 0.65);
+  white-space: nowrap;
+}
+
+.night-prime-badge {
+  display: none;
+  background: linear-gradient(90deg, #fef3c7, #fde047);
+  color: #78350f;
+  border: 1px solid #f59e0b;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 10.5px;
+  font-weight: bold;
+  letter-spacing: 0.02em;
+  box-shadow: 0 0 10px rgba(251, 191, 36, 0.55);
+  white-space: nowrap;
+}
+body.night-prime .night-prime-badge { display: inline-flex; align-items: center; gap: 3px; }
+
+#night-fx-layer { position: fixed; inset: 0; pointer-events: none; z-index: 1; overflow: hidden; }
+#night-send-sparkle-layer { position: absolute; inset: 0; pointer-events: none; z-index: 1; overflow: hidden; }
+.night-ambient-star {
+  position: absolute;
+  top: -30px;
+  user-select: none;
+  color: #fde047;
+  text-shadow: 0 0 10px rgba(250, 204, 21, 0.85);
+  animation: nightStarDrift linear infinite;
+}
+@keyframes nightStarDrift {
+  0% { transform: translateY(-20px) translateX(0px) scale(0.75) rotate(0deg); opacity: 0; }
+  18% { opacity: 0.9; }
+  50% { transform: translateY(50vh) translateX(18px) scale(1.1) rotate(180deg); opacity: 0.75; }
+  85% { opacity: 0.45; }
+  100% { transform: translateY(104vh) translateX(-14px) scale(0.85) rotate(360deg); opacity: 0; }
+}
+.night-shooting-star {
+  position: absolute;
+  height: 2px;
+  width: 90px;
+  background: linear-gradient(90deg, rgba(254, 240, 138, 0), rgba(254, 240, 138, 0.95), #ffffff);
+  border-radius: 999px;
+  filter: drop-shadow(0 0 6px #fde047);
+  pointer-events: none;
+  animation: shootingStarFly 1.35s ease-out forwards;
+}
+@keyframes shootingStarFly {
+  0% { transform: translate(0, 0) rotate(24deg) scaleX(0.4); opacity: 0; }
+  15% { opacity: 1; }
+  100% { transform: translate(380px, 170px) rotate(24deg) scaleX(1.2); opacity: 0; }
+}
+.night-burst-sparkle {
+  position: absolute;
+  bottom: 14px;
+  user-select: none;
+  pointer-events: none;
+  text-shadow: 0 0 10px rgba(251, 191, 36, 0.95);
+  animation: nightBurstUp 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+@keyframes nightBurstUp {
+  0% { transform: translate(0, 0) scale(0.4) rotate(0deg); opacity: 1; }
+  100% { transform: translate(var(--dx, 0px), var(--dy, -85px)) scale(1.25) rotate(180deg); opacity: 0; }
+}
+.night-firework-dot {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  pointer-events: none;
+  box-shadow: 0 0 8px currentColor, 0 0 14px currentColor;
+  animation: fireworkExplode 1.05s cubic-bezier(0.12, 0.85, 0.25, 1) forwards;
+}
+@keyframes fireworkExplode {
+  0% { transform: translate(0, 0) scale(0.4); opacity: 1; }
+  75% { opacity: 0.95; }
+  100% { transform: translate(var(--fx, 0px), var(--fy, 0px)) scale(1.1); opacity: 0; }
+}
+
+/* 掲示板＆管理者パネルカラム（初期は右側: order 3 / 左側切替時: order 1） */
+.right-side-column { width: 305px; flex-shrink: 0; order: 3; display: flex; flex-direction: column; gap: 8px; height: 100%; z-index: 10; }
+body.board-left .right-side-column { order: 1; }
+
+/* 掲示板パネル（見やすく洗練されたカードUI） */
+.board-panel { flex: 1; min-height: 0; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.09); display: flex; flex-direction: column; overflow: hidden; transition: box-shadow 0.4s, border-color 0.4s; }
+.board-header { background: linear-gradient(90deg, #0284c7, #0084ff); color: white; padding: 10px 12px; font-weight: bold; font-size: 14px; display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-shrink: 0; }
+.board-header.admin-active { background: linear-gradient(90deg, #b45309, #d97706); }
+.board-room-tag { background: rgba(255,255,255,0.24); padding: 2px 8px; border-radius: 10px; font-size: 11px; max-width: 95px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-side-btn { background: rgba(255,255,255,0.22); border: 1px solid rgba(255,255,255,0.6); color: white; border-radius: 6px; padding: 3px 7px; font-size: 11px; cursor: pointer; font-weight: bold; white-space: nowrap; }
+.board-side-btn:hover { background: rgba(255,255,255,0.35); }
+.board-close-mobile { display: none; background: rgba(255,255,255,0.25); border: none; color: white; border-radius: 6px; padding: 2px 8px; font-size: 13px; cursor: pointer; font-weight: bold; }
+
+/* 一般ユーザー向けの控えめ案内バー */
+.board-readonly-bar { background: #f8fafc; border-bottom: 1px solid #e2e8f0; padding: 6px 12px; font-size: 11px; color: #64748b; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+
+/* 管理者専用：掲示板書き込みエリア */
+.board-compose { display: none; padding: 10px 11px; border-bottom: 1.5px solid #fde68a; background: #fffbeb; flex-direction: column; gap: 7px; flex-shrink: 0; }
+.board-compose.visible { display: flex; }
+.board-compose-badge { font-size: 11px; font-weight: bold; color: #b45309; display: flex; align-items: center; justify-content: space-between; }
+.board-compose input[type="text"] { width: 100%; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 7px 10px; font-size: 13px; font-weight: bold; outline: none; background: white; }
+.board-compose input[type="text"]:focus, .board-compose textarea:focus { border-color: #d97706; }
+.board-compose textarea { width: 100%; resize: none; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 8px 10px; font-size: 13px; line-height: 1.5; height: 68px; outline: none; background: white; }
+.board-compose-footer { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.board-hint { font-size: 11px; color: #92400e; font-weight: bold; }
+.board-post-btn { background: #d97706; color: white; border: none; border-radius: 16px; padding: 6px 14px; font-size: 12px; font-weight: bold; cursor: pointer; white-space: nowrap; }
+.board-post-btn:hover { background: #b45309; }
+.board-post-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+/* 掲示板リスト＆カード */
+.board-list { flex: 1; overflow-y: auto; padding: 11px; display: flex; flex-direction: column; gap: 11px; background: #f1f5f9; }
+.board-empty { text-align: center; color: #64748b; font-size: 13px; padding: 32px 12px; line-height: 1.7; background: white; border-radius: 12px; border: 1px dashed #cbd5e1; }
+.board-card { background: #ffffff; border: 1px solid #e2e8f0; border-left: 4px solid #0084ff; border-radius: 10px; padding: 11px 12px; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06); display: flex; flex-direction: column; gap: 8px; }
+.board-card.pinned { background: #fffbeb; border: 1.5px solid #f59e0b; border-left: 5px solid #d97706; box-shadow: 0 3px 10px rgba(245, 158, 11, 0.14); }
+.board-card-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
+.board-card-title { font-size: 14.5px; font-weight: bold; color: #0f172a; line-height: 1.4; word-break: break-word; }
+.board-pin-badge { font-size: 10.5px; background: #d97706; color: white; padding: 2px 7px; border-radius: 6px; font-weight: bold; flex-shrink: 0; white-space: nowrap; }
+.board-body { font-size: 13.5px; color: #1e293b; line-height: 1.65; white-space: pre-wrap; word-break: break-word; letter-spacing: 0.01em; }
+.board-body a { color: #0284c7; text-decoration: underline; word-break: break-all; }
+.board-card-footer { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-top: 6px; border-top: 1px solid #f1f5f9; font-size: 11px; color: #64748b; }
+.board-card.pinned .board-card-footer { border-top-color: #fde68a; }
+.board-author-wrap { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.board-mini-ava { width: 18px; height: 18px; border-radius: 50%; background: #e2e8f0; color: #334155; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: bold; overflow: hidden; flex-shrink: 0; }
+.board-mini-ava img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.board-author { font-weight: bold; color: #475569; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-time { font-size: 10.5px; color: #64748b; flex-shrink: 0; }
+.board-actions { display: flex; justify-content: flex-end; gap: 6px; padding-top: 2px; }
+.board-act-btn { font-size: 11px; font-weight: bold; padding: 3px 8px; border-radius: 6px; border: 1px solid #cbd5e1; background: #f8fafc; color: #475569; cursor: pointer; }
+.board-act-btn:hover { background: #e2e8f0; }
+.board-act-btn.del { color: #b91c1c; border-color: #fecaca; background: #fef2f2; }
+.board-act-btn.pin { color: #b45309; border-color: #fde68a; background: #fffbeb; }
+
+/* 管理者モード専用：テーマ切り替えパネル */
+.admin-right-panel { display: none; width: 100%; flex-shrink: 0; background: rgba(255, 255, 255, 0.98); border: 2px solid #f59e0b; border-radius: 12px; padding: 10px 11px; box-shadow: 0 4px 16px rgba(0,0,0,0.1); flex-direction: column; gap: 6px; }
+.admin-right-panel.visible { display: flex; }
+.arp-title { font-size: 12px; font-weight: bold; color: #b45309; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #fde68a; padding-bottom: 4px; }
+.theme-opt-btn { width: 100%; text-align: left; padding: 5px 8px; border-radius: 8px; border: 1.5px solid #e5e7eb; background: #f9fafb; cursor: pointer; display: flex; flex-direction: column; gap: 1px; transition: 0.15s; }
+.theme-opt-btn:hover { background: #fffbeb; border-color: #fcd34d; }
+.theme-opt-btn.active { background: #fef3c7; border-color: #d97706; }
+.theme-opt-btn.active.xmas-btn { background: linear-gradient(135deg, #fee2e2, #dcfce7); border-color: #dc2626; }
+.theme-opt-main { font-size: 11.5px; font-weight: bold; color: #1f2937; display: flex; align-items: center; justify-content: space-between; }
+.theme-opt-sub { font-size: 9.5px; color: #6b7280; }
+.arp-status { font-size: 10.5px; font-weight: bold; color: #0284c7; min-height: 13px; text-align: center; }
+
+/* 季節エフェクトレイヤー */
+#season-fx-layer { position: fixed; inset: 0; pointer-events: none; z-index: 1; overflow: hidden; }
+#inner-season-fx-layer { position: absolute; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }
+#xmas-send-fx-layer { position: absolute; inset: 0; pointer-events: none; z-index: 1; overflow: hidden; }
+
+.santa-sleigh-runner { position: absolute; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; user-select: none; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.22)); will-change: transform, opacity; }
+.santa-sleigh-runner.run-rtl { left: 100%; animation: santaGallopRTL 2.8s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards; }
+.santa-sleigh-runner.run-ltr { right: 100%; animation: santaGallopLTR 2.8s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards; }
+.santa-sleigh-runner.run-ltr .sleigh-body { display: inline-block; transform: scaleX(-1); }
+@keyframes santaGallopRTL {
+  0% { transform: translate3d(20px, 12px, 0) rotate(-4deg) scale(0.92); opacity: 0; }
+  10% { opacity: 0.95; }
+  25% { transform: translate3d(-25vw, -16px, 0) rotate(3deg) scale(1); }
+  50% { transform: translate3d(-52vw, 10px, 0) rotate(-3deg) scale(1.04); }
+  75% { transform: translate3d(-80vw, -14px, 0) rotate(3deg) scale(1); opacity: 0.95; }
+  100% { transform: translate3d(calc(-100vw - 260px), 6px, 0) rotate(-2deg) scale(0.95); opacity: 0; }
+}
+@keyframes santaGallopLTR {
+  0% { transform: translate3d(-20px, 12px, 0) rotate(4deg) scale(0.92); opacity: 0; }
+  10% { opacity: 0.95; }
+  25% { transform: translate3d(25vw, -16px, 0) rotate(-3deg) scale(1); }
+  50% { transform: translate3d(52vw, 10px, 0) rotate(3deg) scale(1.04); }
+  75% { transform: translate3d(80vw, -14px, 0) rotate(-3deg) scale(1); opacity: 0.95; }
+  100% { transform: translate3d(calc(100vw + 260px), 6px, 0) rotate(2deg) scale(0.95); opacity: 0; }
+}
+.santa-trail-sparkle { position: absolute; user-select: none; animation: trailSparkleFade 1.1s ease-out forwards; }
+@keyframes trailSparkleFade {
+  0% { transform: scale(0.5) translateY(0px); opacity: 0.95; }
+  100% { transform: scale(1.25) translateY(18px) rotate(45deg); opacity: 0; }
+}
+
+.fx-particle { position: absolute; top: -40px; user-select: none; animation-timing-function: linear; animation-iteration-count: infinite; text-shadow: 0 1px 3px rgba(30, 64, 175, 0.25); }
+.inner-fx-particle { position: absolute; top: -30px; user-select: none; animation-timing-function: linear; animation-iteration-count: infinite; text-shadow: 0 0 4px rgba(59, 130, 246, 0.35), 0 1px 2px rgba(0, 0, 0, 0.15); }
+
+.anim-spring { animation-name: springPetalFall; animation-timing-function: ease-in-out; }
+@keyframes springPetalFall {
+  0% { transform: translateY(-40px) translateX(0px) rotate(0deg); opacity: 0.95; }
+  25% { transform: translateY(25vh) translateX(28px) rotate(90deg); }
+  50% { transform: translateY(52vh) translateX(-22px) rotate(180deg); opacity: 0.85; }
+  75% { transform: translateY(78vh) translateX(24px) rotate(270deg); }
+  100% { transform: translateY(105vh) translateX(-10px) rotate(360deg); opacity: 0.2; }
+}
+.anim-summer { top: auto !important; bottom: -40px; animation-name: summerBubbleFloat; animation-timing-function: ease-in-out; }
+@keyframes summerBubbleFloat {
+  0% { transform: translateY(0px) translateX(0px) scale(0.8); opacity: 0; }
+  15% { opacity: 0.9; }
+  50% { transform: translateY(-52vh) translateX(18px) scale(1.05); opacity: 0.8; }
+  85% { opacity: 0.6; }
+  100% { transform: translateY(-108vh) translateX(-14px) scale(1.15); opacity: 0; }
+}
+.anim-autumn { animation-name: autumnLeafSway; animation-timing-function: ease-in-out; }
+@keyframes autumnLeafSway {
+  0% { transform: translateY(-40px) translateX(0px) rotate(-25deg); opacity: 0.95; }
+  25% { transform: translateY(25vh) translateX(-35px) rotate(30deg); }
+  50% { transform: translateY(50vh) translateX(35px) rotate(-30deg); opacity: 0.85; }
+  75% { transform: translateY(75vh) translateX(-28px) rotate(25deg); }
+  100% { transform: translateY(105vh) translateX(15px) rotate(-15deg); opacity: 0.25; }
+}
+.anim-winter { animation-name: winterSnowFall; animation-timing-function: linear; }
+@keyframes winterSnowFall {
+  0% { transform: translateY(-40px) translateX(0px) rotate(0deg); opacity: 0.95; }
+  50% { transform: translateY(50vh) translateX(14px) rotate(180deg); opacity: 0.8; }
+  100% { transform: translateY(105vh) translateX(-10px) rotate(360deg); opacity: 0.25; }
+}
+.anim-christmas { animation-name: fallDown; animation-timing-function: linear; }
+@keyframes fallDown {
+  0% { transform: translateY(-40px) rotate(0deg); opacity: 0.95; }
+  100% { transform: translateY(105vh) rotate(360deg); opacity: 0.25; }
+}
+
+body.theme-spring { background: linear-gradient(135deg, #fdf2f8 0%, #fce7f3 100%); }
+body.theme-spring .header, body.theme-spring .board-header:not(.admin-active) { background: #ec4899; }
+body.theme-spring .sidebar-header:not(.admin-mode) { background: #db2777; }
+body.theme-spring .room-item.active { background: #ec4899; border-color: #ec4899; }
+body.theme-spring .mine .bubble { background: #ec4899; }
+body.theme-spring .board-card:not(.pinned) { border-left-color: #ec4899; }
+
+body.theme-summer { background: linear-gradient(135deg, #e0f2fe 0%, #bae6fd 100%); }
+body.theme-summer .header, body.theme-summer .board-header:not(.admin-active) { background: #0284c7; }
+body.theme-summer .sidebar-header:not(.admin-mode) { background: #0369a1; }
+body.theme-summer .room-item.active { background: #0284c7; border-color: #0284c7; }
+body.theme-summer .mine .bubble { background: #0284c7; }
+
+body.theme-autumn { background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%); }
+body.theme-autumn .header, body.theme-autumn .board-header:not(.admin-active) { background: #ea580c; }
+body.theme-autumn .sidebar-header:not(.admin-mode) { background: #c2410c; }
+body.theme-autumn .room-item.active { background: #ea580c; border-color: #ea580c; }
+body.theme-autumn .mine .bubble { background: #ea580c; }
+body.theme-autumn .board-card:not(.pinned) { border-left-color: #ea580c; }
+
+body.theme-winter { background: linear-gradient(135deg, #e2e8f0 0%, #cbd5e1 100%); }
+body.theme-winter .header, body.theme-winter .board-header:not(.admin-active) { background: #3b82f6; }
+body.theme-winter .sidebar-header:not(.admin-mode) { background: #1d4ed8; }
+body.theme-winter .room-item.active { background: #2563eb; border-color: #2563eb; }
+body.theme-winter .mine .bubble { background: #2563eb; }
+
+body.theme-christmas { background: radial-gradient(circle at top, #14532d 0%, #052e16 55%, #450a0a 100%); }
+body.theme-christmas .app-wrapper, body.theme-christmas .board-panel { box-shadow: 0 0 24px rgba(250, 204, 21, 0.3), 0 4px 18px rgba(0,0,0,0.35); border: 2px solid #facc15; }
+body.theme-christmas .header, body.theme-christmas .board-header:not(.admin-active) { background: linear-gradient(90deg, #b91c1c 0%, #dc2626 50%, #15803d 100%); border-bottom: 2px solid #fde047; }
+body.theme-christmas .sidebar-header:not(.admin-mode) { background: linear-gradient(90deg, #166534, #15803d); border-bottom: 1px solid #fde047; }
+body.theme-christmas .room-bar { background: #fef2f2; border-bottom: 1px solid #fecaca; }
+body.theme-christmas .room-badge { background: #dc2626; }
+body.theme-christmas .room-item.active { background: linear-gradient(90deg, #dc2626, #b91c1c); border-color: #facc15; }
+body.theme-christmas .mine .bubble { background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%); border: 1px solid rgba(253, 224, 71, 0.6); }
+body.theme-christmas .btn-send { background: #dc2626; }
+body.theme-christmas .btn-img { background: #15803d; }
+
+#xmas-special-banner { display: none; background: linear-gradient(90deg, #991b1b, #166534, #991b1b); color: #fef08a; font-size: 12px; font-weight: bold; text-align: center; padding: 5px 10px; letter-spacing: 0.5px; border-bottom: 1px solid #facc15; position: relative; z-index: 6; }
+body.theme-christmas #xmas-special-banner { display: block; }
+
+.sidebar { width: 200px; background: #f8f9fa; border-right: 1px solid #ddd; display: flex; flex-direction: column; flex-shrink: 0; position: relative; z-index: 6; }
+.sidebar-header { background: #0073e6; color: white; padding: 8px 9px; font-weight: bold; font-size: 12.5px; display: flex; align-items: center; justify-content: space-between; gap: 4px; transition: background 0.3s; }
+.sidebar-header.admin-mode { background: #d97706; }
+
+/* 左上プロフィールボタン */
+.profile-trigger-btn { display: inline-flex; align-items: center; gap: 5px; background: rgba(255,255,255,0.22); border: 1.5px solid rgba(255,255,255,0.75); color: white; border-radius: 20px; padding: 3px 8px 3px 4px; cursor: pointer; font-size: 11.5px; font-weight: bold; max-width: 115px; transition: 0.15s; flex-shrink: 0; }
+.profile-trigger-btn:hover { background: rgba(255,255,255,0.35); transform: scale(1.02); }
+.prof-mini-avatar { width: 22px; height: 22px; border-radius: 50%; background: white; color: #1f2937; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; overflow: hidden; flex-shrink: 0; }
+.prof-mini-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.prof-mini-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.room-list { flex: 1; overflow-y: auto; padding: 7px; display: flex; flex-direction: column; gap: 5px; }
+.room-item { padding: 8px 9px; border-radius: 8px; cursor: pointer; font-size: 12.5px; font-weight: bold; color: #333; display: flex; align-items: center; justify-content: space-between; background: white; border: 1px solid #e4e6eb; transition: 0.15s; gap: 4px; }
+.room-item:hover { background: #e6f0ff; border-color: #b3d4ff; }
+.room-item.active { background: #0084ff; color: white; border-color: #0084ff; }
+.room-item-info { overflow: hidden; display: flex; flex-direction: column; gap: 2px; }
+.room-item-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.room-item-sub { font-size: 9.5px; opacity: 0.75; font-family: monospace; }
+.del-room { font-size: 11px; opacity: 0.6; padding: 2px 5px; border-radius: 4px; flex-shrink: 0; }
+.del-room:hover { opacity: 1; background: rgba(0,0,0,0.15); }
+.sidebar-actions { padding: 8px; border-top: 1px solid #ddd; display: flex; flex-direction: column; gap: 5px; background: #f1f3f5; overflow-y: auto; max-height: 60%; }
+.side-btn { width: 100%; padding: 7px; border-radius: 6px; border: 1px solid #0084ff; background: white; color: #0084ff; font-size: 11.5px; font-weight: bold; cursor: pointer; }
+.side-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+.side-btn.primary { background: #0084ff; color: white; }
+.side-btn.admin { border-color: #d97706; color: #b45309; background: #fffbeb; }
+.side-btn.admin.active { background: #d97706; color: white; }
+.side-btn.block-mgr { border-color: #dc2626; color: #b91c1c; background: #fef2f2; display: none; }
+.inline-box { display: none; flex-direction: column; gap: 5px; background: #fff; border: 1px solid #0084ff; padding: 7px; border-radius: 6px; }
+.inline-box input { width: 100%; padding: 5px 7px; border: 1px solid #ccc; border-radius: 4px; font-size: 11.5px; }
+.inline-box-btns { display: flex; gap: 4px; }
+.inline-box-btns button { flex: 1; padding: 5px; font-size: 11px; font-weight: bold; border-radius: 4px; cursor: pointer; border: none; }
+.btn-box-ok { background: #0084ff; color: white; }
+.btn-box-cancel { background: #e5e7eb; color: #374151; }
+.box-err { font-size: 11px; color: #b91c1c; font-weight: bold; }
+#admin-box { background: #fffbeb; border-color: #f59e0b; }
+#admin-box input { border-color: #d97706; }
+.btn-admin-ok { background: #d97706; color: white; }
+#block-list-box { background: #fef2f2; border-color: #f87171; max-height: 180px; overflow-y: auto; }
+.blocked-user-row { display: flex; align-items: center; justify-content: space-between; background: white; padding: 4px 6px; border-radius: 4px; border: 1px solid #fecaca; font-size: 11px; font-weight: bold; color: #7f1d1d; }
+.unblock-btn { background: #16a34a; color: white; border: none; border-radius: 4px; padding: 2px 6px; font-size: 10px; font-weight: bold; cursor: pointer; }
+
+.chat-container { flex: 1; display: flex; flex-direction: column; height: 100%; min-width: 0; position: relative; }
+.header { background: #0084ff; color: white; padding: 9px 12px; display: flex; align-items: center; justify-content: space-between; gap: 5px; flex-wrap: wrap; transition: background 0.4s; position: relative; z-index: 6; }
+.header-left { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.header-right { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.app-title { font-weight: bold; font-size: 15px; }
+.header-date { background: rgba(0,0,0,0.2); padding: 3px 7px; border-radius: 12px; font-size: 11px; font-weight: bold; letter-spacing: 0.3px; }
+.header input { padding: 5px 8px; border-radius: 6px; border: none; width: 105px; font-size: 13px; }
+.header-btn { background: rgba(255,255,255,0.2); color: white; border: 1px solid rgba(255,255,255,0.5); padding: 4px 8px; border-radius: 6px; cursor: pointer; font-size: 11.5px; font-weight: bold; }
+.header-btn:hover { background: rgba(255,255,255,0.3); }
+#notify-btn.active { background: #28a745; border-color: #28a745; }
+#fx-toggle-btn.active { background: rgba(255, 255, 255, 0.28); border-color: #fef08a; }
+#fx-toggle-btn.off { background: rgba(0, 0, 0, 0.28); color: rgba(255, 255, 255, 0.8); border-color: rgba(255, 255, 255, 0.3); }
+#board-mobile-btn { display: none; }
+
+#update-banner { display: none; background: #fef08a; color: #854d0e; padding: 6px 12px; font-size: 12px; font-weight: bold; text-align: center; border-bottom: 1px solid #fde047; position: relative; z-index: 6; }
+#bg-panel { display: none; background: #f8fafc; border-bottom: 1px solid #cbd5e1; padding: 10px 14px; flex-direction: column; gap: 8px; position: relative; z-index: 6; }
+.bg-panel-title { font-size: 12px; font-weight: bold; color: #334155; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px; }
+.bg-target-tag { background: #e0f2fe; color: #0369a1; padding: 2px 8px; border-radius: 10px; font-size: 11px; margin-left: 6px; }
+.bg-sync-status { font-size: 11px; color: #0284c7; font-weight: bold; margin-left: 6px; }
+.bg-swatches { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.swatch { width: 28px; height: 28px; border-radius: 50%; cursor: pointer; border: 2px solid #cbd5e1; transition: transform 0.12s; flex-shrink: 0; }
+.swatch:hover { transform: scale(1.12); }
+.swatch.selected { border: 3px solid #0084ff; transform: scale(1.12); }
+.bg-custom-tools { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.bg-tool-btn { padding: 4px 10px; font-size: 12px; font-weight: bold; border-radius: 6px; border: 1px solid #94a3b8; background: white; color: #334155; cursor: pointer; }
+.bg-tool-btn:hover { background: #f1f5f9; }
+.bg-tool-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+#bg-color-picker { width: 32px; height: 26px; padding: 0; border: 1px solid #94a3b8; border-radius: 4px; cursor: pointer; background: none; }
+
+.room-bar { background: #eef5ff; border-bottom: 1px solid #d0e2ff; padding: 7px 11px; display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; font-size: 12.5px; position: relative; z-index: 6; }
+.room-status { display: flex; align-items: center; gap: 6px; font-weight: bold; color: #0056b3; flex-wrap: wrap; }
+.room-badge { background: #0084ff; color: white; padding: 2px 9px; border-radius: 12px; font-size: 12.5px; }
+.room-code-tag { font-family: monospace; font-size: 11.5px; color: #0056b3; background: white; padding: 2px 6px; border-radius: 6px; border: 1px solid #b3d4ff; }
+.room-sync-dot { font-size: 11px; color: #0284c7; font-weight: normal; }
+.room-bar-actions { display: flex; gap: 4px; flex-wrap: wrap; }
+.room-btn { border: 1px solid #0084ff; background: white; color: #0084ff; padding: 3px 7px; border-radius: 6px; font-size: 11.5px; font-weight: bold; cursor: pointer; }
+.room-btn.pass-edit { border-color: #d97706; color: #b45309; background: #fffbeb; }
+.inline-edit-bar { display: none; background: #fffbeb; border-bottom: 1px solid #fcd34d; padding: 6px 12px; gap: 6px; align-items: center; flex-wrap: wrap; position: relative; z-index: 6; }
+.inline-edit-bar input { flex: 1; min-width: 140px; padding: 5px 8px; border: 1px solid #d97706; border-radius: 4px; font-size: 13px; }
+.inline-edit-bar button { padding: 5px 10px; border-radius: 4px; border: none; font-size: 12px; font-weight: bold; cursor: pointer; }
+#passcode-err { font-size: 11px; color: #b91c1c; font-weight: bold; width: 100%; }
+#blocked-banner { display: none; background: #fee2e2; color: #991b1b; padding: 8px 12px; font-size: 12px; font-weight: bold; border-bottom: 1px solid #fca5a5; text-align: center; position: relative; z-index: 6; }
+
+.messages-wrap { flex: 1; position: relative; overflow: hidden; display: flex; flex-direction: column; background-color: #ffffff; background-size: cover; background-position: center; background-repeat: no-repeat; transition: background-color 0.15s; }
+.messages { flex: 1; padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 11px; position: relative; z-index: 2; background: transparent; }
+.msg-row { display: flex; flex-direction: column; max-width: 84%; position: relative; z-index: 3; }
+.msg-row.mine { align-self: flex-end; align-items: flex-end; }
+.msg-row.others { align-self: flex-start; align-items: flex-start; }
+.msg-with-avatar { display: flex; align-items: flex-start; gap: 8px; }
+.msg-row.mine .msg-with-avatar { flex-direction: row-reverse; }
+.msg-avatar { width: 32px; height: 32px; border-radius: 50%; background: #e5e7eb; color: #374151; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: bold; flex-shrink: 0; overflow: hidden; border: 1.5px solid rgba(255,255,255,0.9); box-shadow: 0 1px 3px rgba(0,0,0,0.14); margin-top: 2px; cursor: pointer; transition: transform 0.15s, box-shadow 0.15s; }
+.msg-avatar:hover { transform: scale(1.1); box-shadow: 0 2px 6px rgba(0,0,0,0.25); }
+.msg-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.msg-body-col { display: flex; flex-direction: column; }
+.msg-row.mine .msg-body-col { align-items: flex-end; }
+.msg-row.others .msg-body-col { align-items: flex-start; }
+.sender-line { display: flex; align-items: center; gap: 5px; margin-bottom: 3px; flex-wrap: wrap; }
+.sender { font-size: 11px; color: #1f2937; background: rgba(255,255,255,0.85); padding: 1px 7px; border-radius: 8px; font-weight: bold; cursor: pointer; }
+.sender:hover { text-decoration: underline; }
+.blocked-tag { font-size: 10px; background: #dc2626; color: white; padding: 1px 5px; border-radius: 6px; font-weight: bold; }
+.admin-msg-tools { display: flex; gap: 4px; margin-top: 3px; }
+.admin-tool-btn { font-size: 10px; font-weight: bold; padding: 2px 6px; border-radius: 5px; border: 1px solid rgba(0,0,0,0.15); cursor: pointer; background: rgba(255,255,255,0.92); }
+.admin-tool-btn.del { color: #b91c1c; border-color: #fca5a5; }
+.admin-tool-btn.del:hover { background: #fee2e2; }
+.admin-tool-btn.blk { color: #92400e; border-color: #fcd34d; }
+.admin-tool-btn.blk:hover { background: #fef3c7; }
+.bubble-wrap { display: flex; align-items: flex-end; gap: 6px; }
+.mine .bubble-wrap { flex-direction: row-reverse; }
+.bubble { padding: 9px 13px; border-radius: 18px; font-size: 14.5px; line-height: 1.4; word-break: break-word; box-shadow: 0 1px 2px rgba(0,0,0,0.12); }
+.mine .bubble { background: #0084ff; color: white; border-bottom-right-radius: 4px; }
+.others .bubble { background: rgba(255,255,255,0.94); color: #050505; border: 1px solid rgba(0,0,0,0.06); border-bottom-left-radius: 4px; }
+.bubble img { max-width: 210px; border-radius: 10px; cursor: pointer; display: block; }
+.meta { font-size: 10px; color: #374151; background: rgba(255,255,255,0.82); padding: 2px 5px; border-radius: 6px; display: flex; flex-direction: column; align-items: flex-end; min-width: 36px; white-space: nowrap; }
+.others .meta { align-items: flex-start; }
+.read-count { color: #0066cc; font-weight: bold; }
+.input-area { padding: 10px 12px; border-top: 1px solid #ddd; display: flex; gap: 7px; background: white; position: relative; z-index: 6; }
+.input-area input[type="text"] { flex: 1; min-width: 0; padding: 9px 13px; border: 1px solid #ccc; border-radius: 20px; font-size: 14.5px; outline: none; }
+.btn { border: none; border-radius: 20px; padding: 9px 14px; font-size: 13.5px; font-weight: bold; cursor: pointer; white-space: nowrap; }
+.btn-img { background: #28a745; color: white; }
+.btn-send { background: #0084ff; color: white; }
+#img-modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); justify-content: center; align-items: center; z-index: 999; }
+#img-modal img { max-width: 92%; max-height: 92%; border-radius: 8px; }
+
+/* プロフィールモーダル（編集・閲覧共通） */
+#profile-modal, #user-view-modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.55); justify-content: center; align-items: center; z-index: 1005; padding: 16px; }
+#user-view-modal { z-index: 1006; }
+.profile-card { background: white; width: 100%; max-width: 380px; border-radius: 16px; padding: 18px 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.25); display: flex; flex-direction: column; gap: 13px; max-height: 92vh; overflow-y: auto; }
+.prof-card-header { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #e5e7eb; padding-bottom: 8px; font-weight: bold; font-size: 16px; color: #1f2937; }
+.prof-close-x { background: none; border: none; font-size: 18px; color: #6b7280; cursor: pointer; padding: 2px 6px; }
+.prof-avatar-section { display: flex; flex-direction: column; align-items: center; gap: 8px; background: #f8fafc; padding: 12px; border-radius: 12px; border: 1px solid #e2e8f0; }
+.prof-avatar-preview { width: 72px; height: 72px; border-radius: 50%; background: white; border: 3px solid #0084ff; display: flex; align-items: center; justify-content: center; font-size: 38px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.12); }
+.prof-avatar-preview img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.prof-avatar-btns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.prof-sub-btn { padding: 5px 10px; font-size: 12px; font-weight: bold; border-radius: 14px; border: 1px solid #0084ff; background: white; color: #0084ff; cursor: pointer; }
+.prof-sub-btn:hover { background: #eff6ff; }
+.prof-emoji-grid { display: flex; gap: 5px; flex-wrap: wrap; justify-content: center; margin-top: 2px; }
+.prof-emoji-opt { width: 30px; height: 30px; border-radius: 50%; border: 1px solid #e2e8f0; background: white; font-size: 17px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: 0.12s; }
+.prof-emoji-opt:hover { transform: scale(1.15); border-color: #0084ff; }
+.prof-field { display: flex; flex-direction: column; gap: 4px; }
+.prof-field label { font-size: 12.5px; font-weight: bold; color: #374151; display: flex; align-items: center; justify-content: space-between; }
+.prof-field label span.tag { font-size: 10.5px; font-weight: normal; color: #6b7280; }
+.prof-field input[type="text"] { width: 100%; padding: 9px 11px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 14px; outline: none; transition: border-color 0.15s; }
+.prof-field input[type="text"]:focus { border-color: #0084ff; }
+.prof-view-val { width: 100%; padding: 9px 11px; background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 8px; font-size: 14px; color: #1f2937; min-height: 38px; word-break: break-word; }
+.prof-mode-box { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+.prof-mode-title { font-size: 11.5px; font-weight: bold; color: #1e40af; }
+.prof-radio-row { display: flex; gap: 12px; font-size: 13px; font-weight: bold; color: #1f2937; }
+.prof-radio-row label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
+.prof-save-btn { width: 100%; padding: 10px; border-radius: 10px; border: none; background: #0084ff; color: white; font-size: 14px; font-weight: bold; cursor: pointer; }
+.prof-save-btn:hover { background: #0073e6; }
+.prof-status-msg { font-size: 12px; font-weight: bold; text-align: center; min-height: 16px; color: #15803d; }
+
+@media (max-width: 820px) {
+  .page-layout { padding: 0; gap: 0; }
+  .app-wrapper { border-radius: 0; max-width: 100%; }
+  #board-mobile-btn { display: inline-block; }
+  .board-close-mobile { display: inline-block; }
+  .right-side-column { position: fixed; top: 0; right: 0; bottom: 0; width: 320px; max-width: 88vw; padding: 10px; background: rgba(15, 23, 42, 0.45); backdrop-filter: blur(2px); transform: translateX(105%); transition: transform 0.22s ease; z-index: 950; }
+  body.board-left .right-side-column { right: auto; left: 0; transform: translateX(-105%); }
+  .right-side-column.mobile-open, body.board-left .right-side-column.mobile-open { transform: translateX(0); }
+}
+@media (max-width: 520px) { .sidebar { width: 160px; } }
+</style>
+</head>
+<body>
+<div id="season-fx-layer"></div>
+<div id="night-fx-layer"></div>
+<div class="page-layout">
+<div class="app-wrapper">
+<div class="sidebar">
+<div class="sidebar-header" id="sidebar-header">
+<button class="profile-trigger-btn" id="profile-open-btn" onclick="openProfileModal()" title="プロフィール設定（本名・偽名・アイコン）">
+<span class="prof-mini-avatar" id="sidebar-prof-avatar">👤</span>
+<span class="prof-mini-name" id="sidebar-prof-name">プロフィール</span>
+</button>
+<span id="sidebar-title" style="font-size:11.5px; white-space:nowrap;">📋 トーク</span>
+</div>
+<div class="room-list" id="room-list"></div>
+<div class="sidebar-actions">
+<button class="side-btn primary" onclick="toggleBox('create-box')">＋ 新規グループ</button>
+<div id="create-box" class="inline-box">
+<input type="text" id="new-group-name" placeholder="① グループ名 (例: 3年2組)">
+<input type="text" id="new-group-pass" placeholder="② 合言葉 (空欄なら自動)" onkeypress="if(event.key==='Enter') submitCreateRoom()">
+<div id="create-err" class="box-err"></div>
+<div class="inline-box-btns">
+<button class="btn-box-ok" id="create-submit-btn" onclick="submitCreateRoom()">作成</button>
+<button class="btn-box-cancel" onclick="closeAllBoxes()">閉じる</button>
+</div>
+</div>
+<button class="side-btn" onclick="toggleBox('join-box')">🔑 合言葉で参加</button>
+<div id="join-box" class="inline-box">
+<input type="text" id="join-pass-input" placeholder="合言葉を入力" onkeypress="if(event.key==='Enter') submitJoinRoom()">
+<div id="join-err" class="box-err"></div>
+<div class="inline-box-btns">
+<button class="btn-box-ok" id="join-submit-btn" onclick="submitJoinRoom()">参加</button>
+<button class="btn-box-cancel" onclick="closeAllBoxes()">閉じる</button>
+</div>
+</div>
+<button class="side-btn admin" id="admin-btn" onclick="handleAdminBtn()">👑 管理者</button>
+<div id="admin-box" class="inline-box">
+<input type="password" id="admin-code-input" placeholder="管理者コードを入力" onkeypress="if(event.key==='Enter') submitAdminCode()">
+<div id="admin-msg" class="box-err"></div>
+<div class="inline-box-btns">
+<button class="btn-admin-ok" id="admin-submit-btn" onclick="submitAdminCode()">認証</button>
+<button class="btn-box-cancel" onclick="closeAllBoxes()">閉じる</button>
+</div>
+</div>
+<button class="side-btn block-mgr" id="block-mgr-btn" onclick="toggleBlockListBox()">🚫 ブロック管理 (0)</button>
+<div id="block-list-box" class="inline-box">
+<div style="font-size:11px; font-weight:bold; color:#991b1c;">ブロック中のユーザー:</div>
+<div id="blocked-users-container" style="display:flex; flex-direction:column; gap:4px;"></div>
+<div class="inline-box-btns">
+<button class="btn-box-cancel" onclick="document.getElementById('block-list-box').style.display='none'">閉じる</button>
+</div>
+</div>
+</div>
+</div>
+
+<div class="chat-container">
+<div id="inner-season-fx-layer"></div>
+<div class="header">
+<div class="header-left">
+<span class="app-title" id="app-title-text">💬 Cチャット</span>
+<input type="text" id="username" placeholder="名前を入力">
+<span class="night-prime-badge" title="20:00〜22:00はゴールデンタイム限定デザイン！">👑 20-22時 NIGHT PRIME</span>
+</div>
+<div class="header-right">
+<span class="header-date" id="header-date">📅 --月--日(-)</span>
+<button class="header-btn" id="board-mobile-btn" onclick="toggleMobileBoard()">📌 掲示板</button>
+<button class="header-btn active" id="fx-toggle-btn" onclick="toggleUserGraphicFx()" title="自分の画面の夜演出や季節・クリスマス演出のON/OFF">✨ 演出ON</button>
+<button class="header-btn" onclick="toggleBgPanel()">🎨 壁紙</button>
+<button class="header-btn" id="notify-btn" onclick="toggleNotify()">🔕 通知OFF</button>
+</div>
+</div>
+<div id="night-prime-banner">
+  <span>🌙✨ 20:00〜22:00 夜のゴールデンタイム ✨🌟</span>
+  <span class="night-hype-pill" id="night-hype-pill">✨ ゴールデンタイム開催中</span>
+</div>
+<div id="xmas-special-banner">🎄✨ MERRY CHRISTMAS！クリスマス特別モード開催中 ✨🎅</div>
+<div id="update-banner">✨ 新しいバージョンが公開されました。ブラウザの再読み込みボタンを押すと最新になります。</div>
+<div id="bg-panel">
+<div class="bg-panel-title">
+<div>
+<span>🎨 みんなで共有する壁紙を変更</span>
+<span class="bg-target-tag" id="bg-target-label">全体チャット</span>
+<span class="bg-sync-status" id="bg-sync-status"></span>
+</div>
+<span style="cursor:pointer; font-size:14px; color:#64748b;" onclick="toggleBgPanel()">✕</span>
+</div>
+<div class="bg-swatches" id="bg-swatches">
+<div class="swatch" data-bg="#ffffff" title="白（標準）" style="background:#ffffff;" onclick="setPresetBg('#ffffff')"></div>
+<div class="swatch" data-bg="#7494c0" title="スカイブルー" style="background:#7494c0;" onclick="setPresetBg('#7494c0')"></div>
+<div class="swatch" data-bg="#1e293b" title="ダーク" style="background:#1e293b;" onclick="setPresetBg('#1e293b')"></div>
+<div class="swatch" data-bg="#fce7f3" title="さくら" style="background:#fce7f3;" onclick="setPresetBg('#fce7f3')"></div>
+<div class="swatch" data-bg="#dcfce7" title="ミント" style="background:#dcfce7;" onclick="setPresetBg('#dcfce7')"></div>
+<div class="swatch" data-bg="linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%)" title="サンセット" style="background:linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%);" onclick="setPresetBg('linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%)')"></div>
+<div class="swatch" data-bg="linear-gradient(135deg, #0f2027 0%, #203a43 50%, #2c5364 100%)" title="夜空" style="background:linear-gradient(135deg, #0f2027 0%, #203a43 50%, #2c5364 100%);" onclick="setPresetBg('linear-gradient(135deg, #0f2027 0%, #203a43 50%, #2c5364 100%)')"></div>
+</div>
+<div class="bg-custom-tools">
+<label style="font-size:11px; color:#475569; font-weight:bold;">好きな色:</label>
+<input type="color" id="bg-color-picker" value="#ffffff" onchange="setPresetBg(this.value)">
+<input type="file" id="bg-img-input" accept="image/*" style="display:none;" onchange="uploadBgImage()">
+<button class="bg-tool-btn" id="bg-img-btn" onclick="document.getElementById('bg-img-input').click()">🖼️ 画像を共有</button>
+<button class="bg-tool-btn" onclick="resetBg()">標準に戻す</button>
+</div>
+</div>
+<div class="room-bar">
+<div class="room-status">
+<span>📍</span>
+<span class="room-badge" id="room-label">全体チャット</span>
+<span class="room-code-tag" id="room-code-tag" style="display:none;"></span>
+<span class="room-sync-dot" id="room-sync-dot"></span>
+</div>
+<div class="room-bar-actions">
+<button class="room-btn" id="rename-room-btn" style="display:none;" onclick="openRenameBar()">✏️ 名前変更</button>
+<button class="room-btn pass-edit" id="change-pass-btn" style="display:none;" onclick="openPasscodeBar()">🔑 合言葉変更</button>
+<button class="room-btn" id="copy-room-btn" style="display:none;" onclick="copyRoomCode()">📋 合言葉コピー</button>
+</div>
+</div>
+<div id="rename-bar" class="inline-edit-bar">
+<input type="text" id="rename-input" placeholder="新しいグループ名を入力" onkeypress="if(event.key==='Enter') submitRename()">
+<button style="background:#0084ff; color:white;" onclick="submitRename()">保存</button>
+<button style="background:#e5e7eb; color:#374151;" onclick="document.getElementById('rename-bar').style.display='none'">✕</button>
+</div>
+<div id="passcode-bar" class="inline-edit-bar">
+<input type="text" id="new-passcode-input" placeholder="新しい合言葉を入力 (英数字など)" onkeypress="if(event.key==='Enter') submitChangePasscode()">
+<button id="passcode-save-btn" style="background:#d97706; color:white;" onclick="submitChangePasscode()">合言葉を変更</button>
+<button style="background:#e5e7eb; color:#374151;" onclick="document.getElementById('passcode-bar').style.display='none'">✕</button>
+<div id="passcode-err"></div>
+</div>
+<div id="blocked-banner">🚫 管理者によりブロックされているため、メッセージを送信できません。</div>
+<div class="messages-wrap" id="messages-wrap">
+<div id="xmas-send-fx-layer"></div>
+<div id="night-send-sparkle-layer"></div>
+<div class="messages" id="messages"></div>
+</div>
+<div class="input-area">
+<input type="file" id="img-input" accept="image/*" style="display:none" onchange="uploadImage()">
+<button class="btn btn-img" onclick="document.getElementById('img-input').click()">📷 画像</button>
+<input type="text" id="msg-input" placeholder="メッセージ..." onkeypress="if(event.key==='Enter') sendMsg()">
+<button class="btn btn-send" id="btn-send-main" onclick="sendMsg()">送信</button>
+</div>
+</div>
+</div>
+
+<!-- 掲示板 ＋ 管理者パネル（右・左切り替え可能 / 掲示板書き込みは管理者のみ） -->
+<div class="right-side-column" id="right-side-column">
+  <div class="board-panel">
+    <div class="board-header" id="board-header">
+      <span style="white-space:nowrap;">📌 お知らせ掲示板</span>
+      <div style="display:flex; align-items:center; gap:5px;">
+        <span class="board-room-tag" id="board-room-label">全体チャット</span>
+        <button class="board-side-btn" id="board-side-btn" onclick="toggleBoardSide()" title="掲示板を右・左に切り替え">⇄ 左へ</button>
+        <button class="board-close-mobile" onclick="toggleMobileBoard()">✕</button>
+      </div>
+    </div>
+
+    <div class="board-readonly-bar" id="board-readonly-bar">
+      <span>👑 管理者からのお知らせ</span>
+      <span id="board-count-badge" style="font-weight:bold; color:#0284c7;">0件</span>
+    </div>
+
+    <div class="board-compose" id="board-compose">
+      <div class="board-compose-badge">
+        <span>👑 管理者投稿フォーム</span>
+        <span id="board-count-badge-admin">0件</span>
+      </div>
+      <input type="text" id="board-title-input" placeholder="タイトル（例：ルール・大事なお知らせ）" maxlength="40">
+      <textarea id="board-input" placeholder="掲示板に載せる内容を入力..." onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter') submitBoardPost()"></textarea>
+      <div class="board-compose-footer">
+        <span class="board-hint" id="board-status-msg">全メンバーに表示されます</span>
+        <button class="board-post-btn" id="board-post-btn" onclick="submitBoardPost()">📌 投稿する</button>
+      </div>
+    </div>
+
+    <div class="board-list" id="board-list">
+      <div class="board-empty">現在、管理者からの<br>お知らせはありません。</div>
+    </div>
+  </div>
+
+  <div class="admin-right-panel" id="admin-right-panel">
+    <div class="arp-title">
+      <span>👑 画面モード設定</span>
+      <span style="font-size:10px; background:#fef3c7; padding:2px 6px; border-radius:6px;">全員に反映</span>
+    </div>
+    <button class="theme-opt-btn active" id="theme-btn-normal" onclick="selectAppTheme('normal')">
+      <div class="theme-opt-main"><span>🌐 通常モード</span><span class="theme-check" id="chk-normal">✓</span></div>
+      <div class="theme-opt-sub">いつもの標準デザイン</div>
+    </button>
+    <button class="theme-opt-btn" id="theme-btn-season" onclick="selectAppTheme('season')">
+      <div class="theme-opt-main"><span>🍃 季節モード</span><span class="theme-check" id="chk-season"></span></div>
+      <div class="theme-opt-sub" id="season-sub-text">今の季節に自動変化（12/24・25はXmas）</div>
+    </button>
+    <button class="theme-opt-btn xmas-btn" id="theme-btn-christmas" onclick="selectAppTheme('christmas')">
+      <div class="theme-opt-main"><span>🎄 クリスマス特別</span><span class="theme-check" id="chk-christmas"></span></div>
+      <div class="theme-opt-sub">聖夜カラー＆雪・サンタ特別演出</div>
+    </button>
+    <div class="arp-status" id="theme-sync-status"></div>
+  </div>
+</div>
+</div>
+
+<!-- 自分のプロフィール設定モーダル -->
+<div id="profile-modal" onclick="closeProfileModal()">
+  <div class="profile-card" onclick="event.stopPropagation()">
+    <div class="prof-card-header">
+      <span>👤 プロフィール設定</span>
+      <button class="prof-close-x" onclick="closeProfileModal()">✕</button>
+    </div>
+
+    <div class="prof-avatar-section">
+      <div class="prof-avatar-preview" id="prof-preview-box">👤</div>
+      <div class="prof-avatar-btns">
+        <input type="file" id="prof-icon-file" accept="image/*" style="display:none;" onchange="handleProfileIconUpload()">
+        <button type="button" class="prof-sub-btn" onclick="document.getElementById('prof-icon-file').click()">📷 画像でアイコン変更</button>
+        <button type="button" class="prof-sub-btn" style="border-color:#94a3b8; color:#475569;" onclick="setProfileIconValue('')">リセット</button>
+      </div>
+      <div class="prof-emoji-grid">
+        <button type="button" class="prof-emoji-opt" onclick="setProfileIconValue('😀')">😀</button>
+        <button type="button" class="prof-emoji-opt" onclick="setProfileIconValue('😎')">😎</button>
+        <button type="button" class="prof-emoji-opt" onclick="setProfileIconValue('🐱')">🐱</button>
+        <button type="button" class="prof-emoji-opt" onclick="setProfileIconValue('🐶')">🐶</button>
+        <button type="button" class="prof-emoji-opt" onclick="setProfileIconValue('🦊')">🦊</button>
+        <button type="button" class="prof-emoji-opt" onclick="setProfileIconValue('🐼')">🐼</button>
+        <button type="button" class="prof-emoji-opt" onclick="setProfileIconValue('🐰')">🐰</button>
+        <button type="button" class="prof-emoji-opt" onclick="setProfileIconValue('🌸')">🌸</button>
+        <button type="button" class="prof-emoji-opt" onclick="setProfileIconValue('⭐')">⭐</button>
+        <button type="button" class="prof-emoji-opt" onclick="setProfileIconValue('🎮')">🎮</button>
+      </div>
+    </div>
+
+    <div class="prof-field">
+      <label for="prof-real-name">
+        <span>📝 本名</span>
+        <span class="tag">上側・プロフィールに記録</span>
+      </label>
+      <input type="text" id="prof-real-name" placeholder="例：山田 太郎">
+    </div>
+
+    <div class="prof-field">
+      <label for="prof-fake-name">
+        <span>🎭 偽名（ニックネーム）</span>
+        <span class="tag">下側・チャットで使う名前</span>
+      </label>
+      <input type="text" id="prof-fake-name" placeholder="例：やまだ / 匿名希望">
+    </div>
+
+    <div class="prof-mode-box">
+      <div class="prof-mode-title">💬 チャット画面に表示する名前</div>
+      <div class="prof-radio-row">
+        <label><input type="radio" name="prof-name-mode" value="fake" checked> 偽名を使う</label>
+        <label><input type="radio" name="prof-name-mode" value="real"> 本名を使う</label>
+      </div>
+    </div>
+
+    <button type="button" class="prof-save-btn" onclick="saveProfileSettings()">保存して反映する</button>
+    <div class="prof-status-msg" id="prof-save-status"></div>
+  </div>
+</div>
+
+<!-- 相手のプロフィール閲覧モーダル -->
+<div id="user-view-modal" onclick="closeUserViewModal()">
+  <div class="profile-card" onclick="event.stopPropagation()">
+    <div class="prof-card-header">
+      <span id="view-prof-header-title">👤 プロフィール</span>
+      <button class="prof-close-x" onclick="closeUserViewModal()">✕</button>
+    </div>
+
+    <div class="prof-avatar-section">
+      <div class="prof-avatar-preview" id="view-prof-avatar">👤</div>
+      <div id="view-prof-dispname" style="font-size:15px; font-weight:bold; color:#1f2937;"></div>
+    </div>
+
+    <div class="prof-field">
+      <label>
+        <span>📝 本名</span>
+        <span class="tag">上側</span>
+      </label>
+      <div class="prof-view-val" id="view-prof-realname"></div>
+    </div>
+
+    <div class="prof-field">
+      <label>
+        <span>🎭 偽名（ニックネーム）</span>
+        <span class="tag">下側</span>
+      </label>
+      <div class="prof-view-val" id="view-prof-fakename"></div>
+    </div>
+
+    <button type="button" class="prof-save-btn" style="background:#64748b;" onclick="closeUserViewModal()">閉じる</button>
+  </div>
+</div>
+
+<div id="img-modal" onclick="this.style.display='none'">
+<img id="modal-img" src="">
+</div>
+
+<div id="readers-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); justify-content:center; align-items:center; z-index:1000;" onclick="this.style.display='none'">
+  <div style="background:white; padding:16px; border-radius:8px; min-width:220px; max-width:80%; max-height:70%; display:flex; flex-direction:column; gap:10px; box-shadow:0 4px 15px rgba(0,0,0,0.2);" onclick="event.stopPropagation()">
+    <div style="font-weight:bold; font-size:14px; border-bottom:1px solid #ddd; padding-bottom:6px; text-align:center;">👀 既読した人</div>
+    <div id="readers-list" style="overflow-y:auto; font-size:14px; display:flex; flex-direction:column; gap:6px; padding:5px 0;"></div>
+    <button style="background:#e5e7eb; border:none; padding:8px; border-radius:4px; cursor:pointer; font-size:12px; font-weight:bold; color:#374151;" onclick="document.getElementById('readers-modal').style.display='none'">閉じる</button>
+  </div>
+</div>
+
+<script>
+// GitHub Pages版: google.script.run 互換シム（Apps Script APIへfetch）
+const CCHAT_API_URL = "__API_URL__";
+window.google = window.google || {};
+google.script = google.script || {};
+google.script.run = (function(){
+  function makeRunner(onSuccess, onFailure){
+    const runner = {
+      withSuccessHandler(cb){ return makeRunner(cb, onFailure); },
+      withFailureHandler(cb){ return makeRunner(onSuccess, cb); }
+    };
+    return new Proxy(runner, {
+      get(target, prop){
+        if (prop in target) return target[prop];
+        return function(...args){
+          fetch(CCHAT_API_URL, {
+            method: "POST",
+            headers: {"Content-Type": "text/plain;charset=utf-8"},
+            body: JSON.stringify({fn: String(prop), args: args})
+          }).then(r => r.text()).then(t => {
+            let data;
+            try { data = JSON.parse(t); } catch(e){ throw new Error("bad response"); }
+            if (data && data.ok) { if (onSuccess) onSuccess(data.result); }
+            else { throw new Error((data && data.error) || "api error"); }
+          }).catch(err => { if (onFailure) onFailure(err); });
+        };
+      }
+    });
+  }
+  return makeRunner(null, null);
+})();
+</script>
+<script>
+const CURRENT_VERSION = "9.5";
+let currentRoom = "MAIN";
+let joinedRooms = [{ code: "MAIN", name: "全体チャット" }];
+let isAdminMode = false;
+let savedAdminCode = "";
+let blockedUsers = [];
+let lastMessagesCache = [];
+let lastRenderSig = "";
+let lastBoardSig = "";
+let lastCount = -1;
+let unreadTabCount = 0;
+let notifyEnabled = false;
+let blinkTimer = null;
+let loopTimer = null;
+let fetchSeq = 0;
+let adminRefreshCounter = 0;
+const BASE_TITLE = "Cチャット";
+const myUsedNames = new Set();
+const mySentIds = new Set();
+let pendingOptimisticMsgs = [];
+let primaryReadName = "";
+let userGraphicFxEnabled = true;
+
+// --- 夜20:00〜22:00 盛り上がりタイム判定＆ゴージャス演出 ---
+let lastNightPrimeActive = null;
+let nightShootingStarTimer = null;
+
+function isGoldenNightTime() {
+  const hour = new Date().getHours();
+  return hour >= 20 && hour < 22;
+}
+
+function updateNightHypeStatus(msgCount) {
+  const pill = document.getElementById("night-hype-pill");
+  const count = Number(msgCount) || 0;
+  const isNightActive = Boolean(userGraphicFxEnabled && isGoldenNightTime());
+
+  if (count >= 100) {
+    if (pill) pill.textContent = "🌈👑 最高潮フィーバー！";
+    if (isNightActive) {
+      document.body.classList.add("night-fever-rainbow");
+    } else {
+      document.body.classList.remove("night-fever-rainbow");
+    }
+  } else if (count >= 50) {
+    if (pill) pill.textContent = "🌟 盛り上がり中！";
+    document.body.classList.remove("night-fever-rainbow");
+  } else {
+    if (pill) pill.textContent = "✨ ゴールデンタイム開催中";
+    document.body.classList.remove("night-fever-rainbow");
+  }
+}
+
+function spawnNightShootingStar() {
+  if (!userGraphicFxEnabled || !isGoldenNightTime()) return;
+  const layer = document.getElementById("night-fx-layer");
+  if (!layer) return;
+  const star = document.createElement("div");
+  star.className = "night-shooting-star";
+  star.style.top = (4 + Math.random() * 42).toFixed(1) + "vh";
+  star.style.left = (5 + Math.random() * 65).toFixed(1) + "vw";
+  layer.appendChild(star);
+  setTimeout(() => { if (star.parentNode) star.remove(); }, 1400);
+}
+
+function updateNightPrimeEffect() {
+  const active = Boolean(userGraphicFxEnabled && isGoldenNightTime());
+  if (active === lastNightPrimeActive) return;
+  lastNightPrimeActive = active;
+
+  const layer = document.getElementById("night-fx-layer");
+  const sendBtn = document.getElementById("btn-send-main");
+  if (nightShootingStarTimer) {
+    clearInterval(nightShootingStarTimer);
+    nightShootingStarTimer = null;
+  }
+
+  if (!active) {
+    document.body.classList.remove("night-prime", "night-fever-rainbow");
+    if (layer) layer.innerHTML = "";
+    if (sendBtn) sendBtn.textContent = "送信";
+    return;
+  }
+
+  document.body.classList.add("night-prime");
+  if (sendBtn) sendBtn.textContent = "✨ 送信";
+  updateNightHypeStatus(lastMessagesCache.length + pendingOptimisticMsgs.length);
+
+  if (layer) {
+    layer.innerHTML = "";
+    const stars = ["✨", "✦", "⭐", "💫", "🌟"];
+    for (let i = 0; i < 20; i++) {
+      const s = document.createElement("span");
+      s.className = "night-ambient-star";
+      s.textContent = stars[i % stars.length];
+      s.style.left = (2 + Math.random() * 96).toFixed(1) + "vw";
+      s.style.fontSize = (10 + Math.random() * 11).toFixed(0) + "px";
+      s.style.animationDuration = (8 + Math.random() * 8).toFixed(1) + "s";
+      s.style.animationDelay = (-Math.random() * 14).toFixed(1) + "s";
+      layer.appendChild(s);
+    }
+  }
+  spawnNightShootingStar();
+  nightShootingStarTimer = setInterval(() => {
+    if (Math.random() < 0.7) spawnNightShootingStar();
+  }, 5500);
+}
+
+function playNightSparkleBurst() {
+  if (!userGraphicFxEnabled || !isGoldenNightTime()) return;
+  const layer = document.getElementById("night-send-sparkle-layer");
+  if (!layer) return;
+
+  // 1. 入力欄付近から舞い上がるゴールドスパークル
+  const icons = ["✨", "🌟", "💫", "✦", "⭐"];
+  for (let i = 0; i < 8; i++) {
+    const sp = document.createElement("span");
+    sp.className = "night-burst-sparkle";
+    sp.textContent = icons[i % icons.length];
+    sp.style.right = (20 + i * 20 + Math.random() * 14).toFixed(0) + "px";
+    sp.style.fontSize = (14 + Math.random() * 8).toFixed(0) + "px";
+    sp.style.setProperty("--dx", ((Math.random() - 0.5) * 56).toFixed(0) + "px");
+    sp.style.setProperty("--dy", (-55 - Math.random() * 50).toFixed(0) + "px");
+    layer.appendChild(sp);
+    setTimeout(() => { if (sp.parentNode) sp.remove(); }, 1200);
+  }
+
+  // 2. チャット背景の奥で小さく花開くシャンパンゴールド花火
+  const cx = 25 + Math.random() * 50;
+  const cy = 18 + Math.random() * 38;
+  const palette = ["#fde047", "#fbbf24", "#ffffff", "#93c5fd", "#f9a8d4"];
+  const particleCount = 14;
+  for (let k = 0; k < particleCount; k++) {
+    const angle = (Math.PI * 2 * k) / particleCount;
+    const dist = 36 + Math.random() * 28;
+    const dot = document.createElement("span");
+    dot.className = "night-firework-dot";
+    dot.style.left = cx.toFixed(1) + "%";
+    dot.style.top = cy.toFixed(1) + "%";
+    dot.style.color = palette[k % palette.length];
+    dot.style.backgroundColor = palette[k % palette.length];
+    dot.style.setProperty("--fx", (Math.cos(angle) * dist).toFixed(0) + "px");
+    dot.style.setProperty("--fy", (Math.sin(angle) * dist).toFixed(0) + "px");
+    layer.appendChild(dot);
+    setTimeout(() => { if (dot.parentNode) dot.remove(); }, 1100);
+  }
+}
+
+// --- 掲示板の右・左位置設定 ---
+let boardSide = "right";
+try {
+  const savedSide = localStorage.getItem("cchat_board_side_v90");
+  if (savedSide === "left" || savedSide === "right") boardSide = savedSide;
+} catch (e) {}
+
+function applyBoardSide() {
+  const btn = document.getElementById("board-side-btn");
+  if (boardSide === "left") {
+    document.body.classList.add("board-left");
+    if (btn) btn.textContent = "⇄ 右へ";
+  } else {
+    document.body.classList.remove("board-left");
+    if (btn) btn.textContent = "⇄ 左へ";
+  }
+}
+
+function toggleBoardSide() {
+  boardSide = (boardSide === "right") ? "left" : "right";
+  try { localStorage.setItem("cchat_board_side_v90", boardSide); } catch (e) {}
+  applyBoardSide();
+}
+applyBoardSide();
+
+function updateBoardAdminUI() {
+  const headerEl = document.getElementById("board-header");
+  const composeEl = document.getElementById("board-compose");
+  const readonlyBar = document.getElementById("board-readonly-bar");
+  if (isAdminMode) {
+    if (headerEl) headerEl.classList.add("admin-active");
+    if (composeEl) composeEl.classList.add("visible");
+    if (readonlyBar) readonlyBar.style.display = "none";
+  } else {
+    if (headerEl) headerEl.classList.remove("admin-active");
+    if (composeEl) composeEl.classList.remove("visible");
+    if (readonlyBar) readonlyBar.style.display = "flex";
+  }
+}
+
+// --- 端末ID＆参加履歴復元用キー ---
+let myUserId = ""; let lastProfilesAt = 0; let userRoomsLoaded = false; const recordedRooms = new Set(); const markedReadIds = new Set(); let clientDeviceId = "";
+try {
+  clientDeviceId = localStorage.getItem("cchat_device_id_v89") || "";
+  if (!clientDeviceId) {
+    clientDeviceId = "DEV_" + Date.now() + "_" + Math.random().toString(36).substring(2, 10);
+    localStorage.setItem("cchat_device_id_v89", clientDeviceId); } myUserId = localStorage.getItem("cchat_user_id_v1") || ""; if (!myUserId) { myUserId = "U_" + (window.crypto && crypto.randomUUID ? crypto.randomUUID() : (Date.now().toString(36) + Math.random().toString(36).slice(2, 12))); localStorage.setItem("cchat_user_id_v1", myUserId); } if (false) {
+  }
+} catch (e) {}
+
+let manuallyRemovedRooms = new Set();
+try {
+  const rmList = JSON.parse(localStorage.getItem("cchat_removed_rooms_v89") || "[]");
+  if (Array.isArray(rmList)) rmList.forEach(c => manuallyRemovedRooms.add(c));
+} catch (e) {}
+
+function saveManuallyRemovedRooms() {
+  try { localStorage.setItem("cchat_removed_rooms_v89", JSON.stringify(Array.from(manuallyRemovedRooms))); } catch (e) {}
+}
+
+// --- プロフィール状態管理 ---
+let userProfile = {
+  realName: "",
+  fakeName: "",
+  useMode: "fake",
+  icon: ""
+};
+let draftProfileIcon = "";
+let serverProfilesMap = {};
+
+try {
+  const savedProf = JSON.parse(localStorage.getItem("cchat_user_profile_v87") || "null");
+  if (savedProf && typeof savedProf === "object") {
+    userProfile = {
+      realName: String(savedProf.realName || ""),
+      fakeName: String(savedProf.fakeName || ""),
+      useMode: savedProf.useMode === "real" ? "real" : "fake",
+      icon: String(savedProf.icon || "")
+    };
+  }
+} catch (e) {}
+
+function getUserIdentityKeys() {
+  const keys = [];
+  const addKey = v => {
+    const s = String(v || "").trim();
+    if (s && !keys.includes(s)) keys.push(s);
+  };
+  addKey(myUserId); addKey(clientDeviceId);
+  void 0;
+  void 0;
+  void 0;
+  void 0;
+  return keys;
+}
+
+function getActiveProfileName() {
+  if (userProfile.useMode === "real") {
+    return userProfile.realName || userProfile.fakeName || "";
+  }
+  return userProfile.fakeName || userProfile.realName || "";
+}
+
+function findProfileBySender(senderName) {
+  const target = String(senderName || "").trim();
+  if (!target) return null;
+  if (serverProfilesMap[target]) {
+    return serverProfilesMap[target];
+  }
+  const keys = Object.keys(serverProfilesMap);
+  for (let i = 0; i < keys.length; i++) {
+    const p = serverProfilesMap[keys[i]];
+    if (p && (p.realName === target || p.fakeName === target)) {
+      return p;
+    }
+  }
+  return null;
+}
+
+function renderAvatarInnerHtml(iconVal, nameStr) {
+  if (iconVal && iconVal.startsWith("data:image/")) {
+    return `<img src="${escapeAttr(iconVal)}" alt="">`;
+  }
+  if (iconVal) {
+    return escapeHtml(iconVal);
+  }
+  const trimmed = String(nameStr || "").trim();
+  return trimmed ? escapeHtml(trimmed.charAt(0)) : "👤";
+}
+
+function updateSidebarProfileUI() {
+  const avatarEl = document.getElementById("sidebar-prof-avatar");
+  const nameEl = document.getElementById("sidebar-prof-name");
+  const currentName = nameInput ? nameInput.value.trim() : getActiveProfileName();
+  if (avatarEl) {
+    avatarEl.innerHTML = renderAvatarInnerHtml(userProfile.icon, currentName);
+  }
+  if (nameEl) {
+    nameEl.textContent = currentName || "プロフィール";
+  }
+}
+
+function openProfileModal() {
+  document.getElementById("prof-real-name").value = userProfile.realName;
+  document.getElementById("prof-fake-name").value = userProfile.fakeName;
+  const radios = document.getElementsByName("prof-name-mode");
+  radios.forEach(r => { r.checked = (r.value === userProfile.useMode); });
+  draftProfileIcon = userProfile.icon || "";
+  updateProfilePreviewBox();
+  document.getElementById("prof-save-status").textContent = "";
+  document.getElementById("profile-modal").style.display = "flex";
+}
+
+function closeProfileModal() {
+  document.getElementById("profile-modal").style.display = "none";
+}
+
+function openChatUserProfile(senderName, isMine) {
+  if (isMine) {
+    openProfileModal();
+    return;
+  }
+  const target = String(senderName || "").trim();
+  const prof = findProfileBySender(target);
+  const iconVal = prof && prof.icon ? prof.icon : "";
+  const realVal = prof && prof.realName ? prof.realName : "（未設定）";
+  const fakeVal = prof && prof.fakeName ? prof.fakeName : (target || "（未設定）");
+
+  document.getElementById("view-prof-header-title").textContent = "👤 " + target + " のプロフィール";
+  document.getElementById("view-prof-avatar").innerHTML = renderAvatarInnerHtml(iconVal, target);
+  document.getElementById("view-prof-dispname").textContent = target;
+  document.getElementById("view-prof-realname").textContent = realVal;
+  document.getElementById("view-prof-fakename").textContent = fakeVal;
+  document.getElementById("user-view-modal").style.display = "flex";
+}
+
+function closeUserViewModal() {
+  document.getElementById("user-view-modal").style.display = "none";
+}
+
+function updateProfilePreviewBox() {
+  const preview = document.getElementById("prof-preview-box");
+  if (!preview) return;
+  const tempName = document.getElementById("prof-fake-name").value.trim() || document.getElementById("prof-real-name").value.trim();
+  preview.innerHTML = renderAvatarInnerHtml(draftProfileIcon, tempName);
+}
+
+function setProfileIconValue(val) {
+  draftProfileIcon = val || "";
+  updateProfilePreviewBox();
+}
+
+function handleProfileIconUpload() {
+  const file = document.getElementById("prof-icon-file").files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = new Image();
+    img.onload = () => {
+      const size = 96;
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext("2d");
+      const minSide = Math.min(img.width, img.height);
+      const sx = (img.width - minSide) / 2;
+      const sy = (img.height - minSide) / 2;
+      ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+      draftProfileIcon = canvas.toDataURL("image/jpeg", 0.72);
+      updateProfilePreviewBox();
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+  document.getElementById("prof-icon-file").value = "";
+}
+
+function saveProfileSettings() {
+  const realVal = document.getElementById("prof-real-name").value.trim();
+  const fakeVal = document.getElementById("prof-fake-name").value.trim();
+  let modeVal = "fake";
+  document.getElementsByName("prof-name-mode").forEach(r => {
+    if (r.checked) modeVal = r.value;
+  });
+  userProfile = {
+    realName: realVal,
+    fakeName: fakeVal,
+    useMode: modeVal,
+    icon: draftProfileIcon
+  };
+  try {
+    localStorage.setItem("cchat_user_profile_v87", JSON.stringify(userProfile));
+  } catch (e) {}
+
+  const activeName = getActiveProfileName();
+  if (activeName) {
+    nameInput.value = activeName;
+    try { localStorage.setItem("chat_username", activeName); } catch (e) {}
+    registerCurrentName(activeName);
+    serverProfilesMap[activeName] = {
+      realName: realVal,
+      fakeName: fakeVal,
+      icon: userProfile.icon
+    };
+  }
+  updateSidebarProfileUI();
+  lastRenderSig = "";
+  renderMessages(lastMessagesCache.concat(pendingOptimisticMsgs), nameInput.value.trim(), false);
+
+  const statusEl = document.getElementById("prof-save-status");
+  if (activeName) {
+    statusEl.textContent = "保存中...";
+    google.script.run.withSuccessHandler(res => {
+      if (res && res.ok) {
+        statusEl.textContent = "✅ プロフィールを保存しました！";
+        triggerImmediateSync();
+        setTimeout(() => { closeProfileModal(); }, 700);
+      } else {
+        statusEl.textContent = "⚠ " + ((res && res.error) ? res.error : "保存エラー");
+      }
+    }).withFailureHandler(() => {
+      statusEl.textContent = "✅ 端末に保存しました";
+      setTimeout(() => { closeProfileModal(); }, 700);
+    }).saveUserProfile(activeName, realVal, fakeVal, userProfile.icon, myUserId);
+  } else {
+    statusEl.textContent = "✅ 保存しました！";
+    setTimeout(() => { closeProfileModal(); }, 600);
+  }
+}
+
+// --- 掲示板（ボード）描画・操作（管理者のみ投稿・編集） ---
+function toggleMobileBoard() {
+  const col = document.getElementById("right-side-column");
+  if (col) col.classList.toggle("mobile-open");
+}
+
+function formatBoardTextHtml(rawText) {
+  const escaped = escapeHtml(rawText);
+  return escaped.replace(/(https?:\/\/[^\s<>"']+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
+}
+
+function renderBoardPosts(posts) {
+  const listEl = document.getElementById("board-list");
+  if (!listEl) return;
+  const arr = Array.isArray(posts) ? posts : [];
+  const countBadge = document.getElementById("board-count-badge");
+  const countBadgeAdmin = document.getElementById("board-count-badge-admin");
+  if (countBadge) countBadge.textContent = arr.length + "件";
+  if (countBadgeAdmin) countBadgeAdmin.textContent = arr.length + "件";
+
+  const sig = currentRoom + "|" + isAdminMode + "|" +
+    arr.map(p => p.id + ":" + (p.pinned ? "1" : "0") + ":" + (p.title || "") + ":" + p.text.length).join(";");
+  if (sig === lastBoardSig) return;
+  lastBoardSig = sig;
+
+  listEl.innerHTML = "";
+  if (arr.length === 0) {
+    listEl.innerHTML = isAdminMode
+      ? `<div class="board-empty">まだ掲示板に投稿がありません。<br>上のフォームからタイトル・内容を入力して投稿できます。</div>`
+      : `<div class="board-empty">現在、管理者からの<br>お知らせはありません。</div>`;
+    return;
+  }
+
+  arr.forEach(post => {
+    const card = document.createElement("div");
+    card.className = "board-card" + (post.pinned ? " pinned" : "");
+    const prof = findProfileBySender(post.author);
+    const iconVal = (prof && prof.icon) ? prof.icon : "";
+
+    let titleRowHtml = "";
+    if (post.title || post.pinned) {
+      const titleText = post.title ? escapeHtml(post.title) : "重要なお知らせ";
+      const pinBadge = post.pinned ? `<span class="board-pin-badge">📌 固定</span>` : "";
+      titleRowHtml = `<div class="board-card-title-row"><div class="board-card-title">${titleText}</div>${pinBadge}</div>`;
+    }
+
+    const actionsHtml = isAdminMode
+      ? `<div class="board-actions">
+          <button class="board-act-btn pin" onclick="togglePinBoard('${escapeJs(post.id)}')">${post.pinned ? "📌 固定解除" : "📌 上部に固定"}</button>
+          <button class="board-act-btn del" onclick="removeBoardPost('${escapeJs(post.id)}')">🗑️ 削除</button>
+        </div>`
+      : "";
+
+    card.innerHTML = `
+      ${titleRowHtml}
+      <div class="board-body">${formatBoardTextHtml(post.text)}</div>
+      <div class="board-card-footer">
+        <div class="board-author-wrap">
+          <span class="board-mini-ava">${renderAvatarInnerHtml(iconVal, post.author)}</span>
+          <span class="board-author">👑 ${escapeHtml(post.author || "管理者")}</span>
+        </div>
+        <span class="board-time">${escapeHtml(post.time)}</span>
+      </div>
+      ${actionsHtml}
+    `;
+    listEl.appendChild(card);
+  });
+}
+
+function submitBoardPost() {
+  if (!isAdminMode || !savedAdminCode) {
+    alert("掲示板に投稿できるのは管理者のみです。");
+    return;
+  }
+  const myName = nameInput.value.trim() || "管理者";
+  const titleInput = document.getElementById("board-title-input");
+  const input = document.getElementById("board-input");
+  const btn = document.getElementById("board-post-btn");
+  const statusEl = document.getElementById("board-status-msg");
+  const titleText = titleInput.value.trim();
+  const text = input.value.trim();
+  if (!text) {
+    statusEl.textContent = "⚠ 本文を入力してください";
+    return;
+  }
+  btn.disabled = true;
+  btn.textContent = "投稿中...";
+  statusEl.textContent = "送信中...";
+  const targetRoom = currentRoom;
+
+  google.script.run.withSuccessHandler(res => {
+    btn.disabled = false;
+    btn.textContent = "📌 投稿する";
+    if (!res || !res.ok) {
+      statusEl.textContent = (res && res.error) ? res.error : "投稿失敗";
+      return;
+    }
+    titleInput.value = "";
+    input.value = "";
+    statusEl.textContent = "✅ 掲示板に載せました！";
+    setTimeout(() => { statusEl.textContent = "全メンバーに表示されます"; }, 2500);
+    if (targetRoom === currentRoom && Array.isArray(res.posts)) {
+      lastBoardSig = "";
+      renderBoardPosts(res.posts);
+    }
+    triggerImmediateSync();
+  }).withFailureHandler(() => {
+    btn.disabled = false;
+    btn.textContent = "📌 投稿する";
+    statusEl.textContent = "⚠ 通信エラー";
+  }).addBoardPost(savedAdminCode, targetRoom, myName, titleText, text);
+}
+
+function removeBoardPost(postId) {
+  if (!isAdminMode || !savedAdminCode) return;
+  if (!confirm("この掲示板の投稿を削除しますか？")) return;
+  const targetRoom = currentRoom;
+  google.script.run.withSuccessHandler(res => {
+    if (res && res.ok) {
+      if (targetRoom === currentRoom && Array.isArray(res.posts)) {
+        lastBoardSig = "";
+        renderBoardPosts(res.posts);
+      }
+      triggerImmediateSync();
+    } else {
+      alert((res && res.error) ? res.error : "削除できませんでした");
+    }
+  }).deleteBoardPost(savedAdminCode, targetRoom, postId);
+}
+
+function togglePinBoard(postId) {
+  if (!isAdminMode || !savedAdminCode) return;
+  const targetRoom = currentRoom;
+  google.script.run.withSuccessHandler(res => {
+    if (res && res.ok) {
+      if (targetRoom === currentRoom && Array.isArray(res.posts)) {
+        lastBoardSig = "";
+        renderBoardPosts(res.posts);
+      }
+      triggerImmediateSync();
+    }
+  }).togglePinBoardPost(savedAdminCode, targetRoom, postId);
+}
+
+try {
+  const savedFxPref = localStorage.getItem("cchat_user_fx_enabled_v82");
+  if (savedFxPref === "false") userGraphicFxEnabled = false;
+} catch (e) {}
+
+function updateUserFxBtnUI() {
+  const btn = document.getElementById("fx-toggle-btn");
+  if (!btn) return;
+  if (userGraphicFxEnabled) {
+    btn.textContent = "✨ 演出ON";
+    btn.classList.add("active");
+    btn.classList.remove("off");
+  } else {
+    btn.textContent = "🚫 演出OFF";
+    btn.classList.remove("active");
+    btn.classList.add("off");
+  }
+}
+updateUserFxBtnUI();
+
+function toggleUserGraphicFx() {
+  userGraphicFxEnabled = !userGraphicFxEnabled;
+  try { localStorage.setItem("cchat_user_fx_enabled_v82", String(userGraphicFxEnabled)); } catch (e) {}
+  updateUserFxBtnUI();
+  lastRenderedResolvedTheme = "";
+  lastNightPrimeActive = null;
+  applyVisualTheme(currentThemeMode);
+  updateNightPrimeEffect();
+}
+
+let currentThemeMode = "normal";
+let lastRenderedResolvedTheme = "";
+let themeLockUntil = 0;
+try {
+  const savedTheme = localStorage.getItem("cchat_theme_mode_v79");
+  if (savedTheme) currentThemeMode = savedTheme;
+} catch (e) {}
+
+function resolveActualTheme(mode) {
+  if (!userGraphicFxEnabled) return "normal";
+  if (mode === "normal") return "normal";
+  if (mode === "christmas") return "christmas";
+  const now = new Date();
+  const month = now.getMonth() + 1;
+  const day = now.getDate();
+  if (month === 12 && (day === 24 || day === 25)) return "christmas";
+  if (month >= 2 && month <= 4) return "spring";
+  if (month >= 5 && month <= 9) return "summer";
+  if (month >= 10 && month <= 11) return "autumn";
+  return "winter";
+}
+
+function playSeasonSendEffect() {
+  if (!userGraphicFxEnabled) return;
+  const activeTheme = resolveActualTheme(currentThemeMode);
+  if (activeTheme === "normal") return;
+  const layer = document.getElementById("xmas-send-fx-layer");
+  if (!layer) return;
+
+  const effectConfigs = {
+    spring: { main: "🌸🍃🌸🌷🌸", sparkles: ["🌸", "🌷", "✨", "🍃"] },
+    summer: { main: "🎆✨🫧🌊🌻", sparkles: ["🫧", "✨", "🎆", "💧"] },
+    autumn: { main: "🍂🍁🌰🍂🍁", sparkles: ["🍁", "🍂", "✨", "🌰"] },
+    winter: { main: "❄️⛄🌨️❄️✨", sparkles: ["❄️", "❅", "✨", "💎"] },
+    christmas: { main: "🦌🦌🛷🎅🎁", sparkles: ["✨", "⭐", "❄️", "💫"] }
+  };
+
+  const cfg = effectConfigs[activeTheme];
+  if (!cfg) return;
+
+  const isLeftToRight = Math.random() < 0.5;
+  const topPercent = (15 + Math.random() * 55).toFixed(1);
+  const runner = document.createElement("div");
+  runner.className = "santa-sleigh-runner " + (isLeftToRight ? "run-ltr" : "run-rtl");
+  runner.style.top = topPercent + "%";
+  runner.style.fontSize = (26 + Math.floor(Math.random() * 10)) + "px";
+  runner.innerHTML = `<span class="sleigh-body">${cfg.main}</span>`;
+  layer.appendChild(runner);
+
+  let step = 0;
+  const maxSteps = 14;
+  const trailInterval = setInterval(() => {
+    step++;
+    if (step > maxSteps || !runner.parentNode) { clearInterval(trailInterval); return; }
+    const progress = step / maxSteps;
+    const sp = document.createElement("span");
+    sp.className = "santa-trail-sparkle";
+    sp.textContent = cfg.sparkles[step % cfg.sparkles.length];
+    sp.style.fontSize = (13 + Math.random() * 10) + "px";
+    const leftPos = isLeftToRight ? (progress * 96) : (100 - (progress * 96));
+    const jitterY = (Math.random() - 0.5) * 26;
+    sp.style.left = leftPos.toFixed(1) + "%";
+    sp.style.top = `calc(${topPercent}% + ${jitterY.toFixed(0)}px)`;
+    layer.appendChild(sp);
+    setTimeout(() => sp.remove(), 1150);
+  }, 165);
+
+  setTimeout(() => { clearInterval(trailInterval); if (runner.parentNode) runner.remove(); }, 2900);
+}
+
+function updateThemeButtonsUI() {
+  ["normal", "season", "christmas"].forEach(m => {
+    const btn = document.getElementById("theme-btn-" + m);
+    const chk = document.getElementById("chk-" + m);
+    if (!btn || !chk) return;
+    if (currentThemeMode === m) { btn.classList.add("active"); chk.textContent = "✓"; }
+    else { btn.classList.remove("active"); chk.textContent = ""; }
+  });
+  const subEl = document.getElementById("season-sub-text");
+  if (subEl) {
+    const now = new Date();
+    const m = now.getMonth() + 1;
+    const d = now.getDate();
+    let seasonName = "❄️冬モード";
+    if (m === 12 && (d === 24 || d === 25)) seasonName = "🎄クリスマス特別";
+    else if (m >= 2 && m <= 4) seasonName = "🌸春モード";
+    else if (m >= 5 && m <= 9) seasonName = "🌻夏モード";
+    else if (m >= 10 && m <= 11) seasonName = "🍁秋モード";
+    subEl.textContent = `現在は「${seasonName}」（12/24・25はXmas）`;
+  }
+}
+
+function applyVisualTheme(mode) {
+  currentThemeMode = mode || "normal";
+  try { localStorage.setItem("cchat_theme_mode_v79", currentThemeMode); } catch (e) {}
+  updateThemeButtonsUI();
+  updateNightPrimeEffect();
+  const resolved = resolveActualTheme(currentThemeMode);
+  if (resolved === lastRenderedResolvedTheme) return;
+  lastRenderedResolvedTheme = resolved;
+  document.body.classList.remove("theme-spring", "theme-summer", "theme-autumn", "theme-winter", "theme-christmas");
+  const titleEl = document.getElementById("app-title-text");
+  const outerFxLayer = document.getElementById("season-fx-layer");
+  const innerFxLayer = document.getElementById("inner-season-fx-layer");
+  const sendFxLayer = document.getElementById("xmas-send-fx-layer");
+  outerFxLayer.innerHTML = "";
+  if (innerFxLayer) innerFxLayer.innerHTML = "";
+  if (sendFxLayer && resolved === "normal") sendFxLayer.innerHTML = "";
+  if (resolved === "normal") {
+    if (titleEl) titleEl.textContent = "💬 Cチャット";
+    return;
+  }
+  document.body.classList.add("theme-" + resolved);
+  const themeMeta = {
+    spring: { title: "🌸 Cチャット", animClass: "anim-spring", outerIcons: ["🌸", "🌷", "🍃"], innerIcons: ["🌸", "🌷"], outerCount: 16, innerCount: 12 },
+    summer: { title: "🌻 Cチャット", animClass: "anim-summer", outerIcons: ["🫧", "✨", "🌊", "🌻"], innerIcons: ["🫧", "✨"], outerCount: 14, innerCount: 10 },
+    autumn: { title: "🍁 Cチャット", animClass: "anim-autumn", outerIcons: ["🍁", "🍂", "🌰"], innerIcons: ["🍁", "🍂"], outerCount: 16, innerCount: 12 },
+    winter: { title: "❄️ Cチャット", animClass: "anim-winter", outerIcons: ["❄️", "❅", "⛄"], innerIcons: ["❄️", "❅", "❄️"], outerCount: 18, innerCount: 14 },
+    christmas: { title: "🎄 Cチャット 🎅", animClass: "anim-christmas", outerIcons: ["❄️", "🎄", "🎅", "🎁", "✨", "⭐"], innerIcons: ["❄️", "❅", "❄️", "✨", "🎄"], outerCount: 24, innerCount: 18 }
+  };
+  const info = themeMeta[resolved];
+  if (!info) return;
+  if (titleEl) titleEl.textContent = info.title;
+  for (let i = 0; i < info.outerCount; i++) {
+    const p = document.createElement("span");
+    p.className = "fx-particle " + info.animClass;
+    p.textContent = info.outerIcons[i % info.outerIcons.length];
+    p.style.left = Math.random() * 100 + "vw";
+    p.style.fontSize = (14 + Math.random() * 14) + "px";
+    p.style.animationDuration = (7 + Math.random() * 8) + "s";
+    p.style.animationDelay = (-Math.random() * 12) + "s";
+    outerFxLayer.appendChild(p);
+  }
+  if (innerFxLayer) {
+    for (let i = 0; i < info.innerCount; i++) {
+      const ip = document.createElement("span");
+      ip.className = "inner-fx-particle " + info.animClass;
+      ip.textContent = info.innerIcons[i % info.innerIcons.length];
+      ip.style.left = (2 + Math.random() * 94) + "%";
+      ip.style.fontSize = (12 + Math.random() * 11) + "px";
+      ip.style.animationDuration = (6 + Math.random() * 7) + "s";
+      ip.style.animationDelay = (-Math.random() * 10) + "s";
+      innerFxLayer.appendChild(ip);
+    }
+  }
+}
+
+function selectAppTheme(mode) {
+  if (!isAdminMode || !savedAdminCode) return;
+  themeLockUntil = Date.now() + 10000;
+  lastRenderedResolvedTheme = "";
+  applyVisualTheme(mode);
+  const statusEl = document.getElementById("theme-sync-status");
+  if (statusEl) { statusEl.style.color = "#0284c7"; statusEl.textContent = "切り替え中..."; }
+  google.script.run.withSuccessHandler(res => {
+    if (!res || !res.ok) { if (statusEl) { statusEl.style.color = "#b91c1c"; statusEl.textContent = "⚠ 保存失敗"; } return; }
+    themeLockUntil = Date.now() + 4000;
+    lastRenderedResolvedTheme = "";
+    applyVisualTheme(res.themeMode);
+    if (statusEl) {
+      statusEl.style.color = "#15803d";
+      statusEl.textContent = "✅ 全員の画面を変更しました！";
+      setTimeout(() => { if (statusEl.textContent === "✅ 全員の画面を変更しました！") statusEl.textContent = ""; }, 3000);
+    }
+  }).withFailureHandler(() => {
+    if (statusEl) { statusEl.style.color = "#b91c1c"; statusEl.textContent = "⚠ 通信エラー"; }
+  }).adminSetThemeMode(savedAdminCode, mode);
+}
+
+function updateHeaderDate() {
+  const el = document.getElementById("header-date");
+  if (!el) return;
+  const now = new Date();
+  const weekDays = ["日", "月", "火", "水", "木", "金", "土"];
+  el.textContent = `📅 ${now.getMonth() + 1}月${now.getDate()}日(${weekDays[now.getDay()]})`;
+}
+updateHeaderDate();
+updateNightPrimeEffect();
+setInterval(() => {
+  updateHeaderDate();
+  updateNightPrimeEffect();
+  if (currentThemeMode === "season") applyVisualTheme("season");
+}, 30000);
+
+let roomMessagesCache = {};
+try {
+  const savedMsgCache = JSON.parse(localStorage.getItem("cchat_msg_cache_v77") || "null");
+  if (savedMsgCache && typeof savedMsgCache === "object") roomMessagesCache = savedMsgCache;
+} catch (e) {}
+
+function saveRoomMessagesCache(roomCode, list) {
+  if (!roomCode || !Array.isArray(list)) return;
+  roomMessagesCache[roomCode] = list;
+  try {
+    const slim = {};
+    Object.keys(roomMessagesCache).forEach(rc => {
+      slim[rc] = (roomMessagesCache[rc] || []).slice(-30).map(m => (m.type === "IMAGE" ? { ...m, text: "" } : m));
+    });
+    localStorage.setItem("cchat_msg_cache_v77", JSON.stringify(slim));
+  } catch (e) {}
+}
+
+let ownedGroupsMap = {};
+try {
+  const savedOwners = JSON.parse(localStorage.getItem("cchat_owned_groups") || "null");
+  if (savedOwners && typeof savedOwners === "object") ownedGroupsMap = savedOwners;
+} catch (e) {}
+
+function saveOwnedGroupsMap() { try { localStorage.setItem("cchat_owned_groups", JSON.stringify(ownedGroupsMap)); } catch (e) {} }
+function generateOwnerToken() { return "OWN_" + Date.now() + "_" + Math.random().toString(36).substring(2, 12); }
+function canManageCurrentPasscode() {
+  if (currentRoom === "MAIN") return false;
+  if (isAdminMode) return true;
+  return Boolean(ownedGroupsMap[currentRoom]);
+}
+
+let roomBgCache = {};
+let bgLockUntil = {};
+let lastAppliedBgSig = "";
+try {
+  const localBackup = JSON.parse(localStorage.getItem("cchat_bg_cache_v74") || "null");
+  if (localBackup && typeof localBackup === "object") roomBgCache = localBackup;
+} catch (e) {}
+
+function persistLocalBgCache() { try { localStorage.setItem("cchat_bg_cache_v74", JSON.stringify(roomBgCache)); } catch (e) {} }
+function toggleBgPanel() {
+  const panel = document.getElementById("bg-panel");
+  panel.style.display = (panel.style.display === "flex") ? "none" : "flex";
+  updateBgPanelTargetLabel();
+}
+function updateBgPanelTargetLabel() {
+  const targetEl = document.getElementById("bg-target-label");
+  if (targetEl) targetEl.textContent = getRoomDisplayName(currentRoom) + "（全員共有）";
+}
+function setBgSyncStatus(text, isError) {
+  const el = document.getElementById("bg-sync-status");
+  if (!el) return;
+  el.style.color = isError ? "#b91c1c" : "#0284c7";
+  el.textContent = text;
+  if (text && !isError) setTimeout(() => { if (el.textContent === text) el.textContent = ""; }, 3000);
+}
+
+function renderWallpaperData(bgData) {
+  const box = document.getElementById("messages-wrap");
+  const sig = bgData ? (bgData.type + "::" + bgData.value) : "DEFAULT";
+  if (sig === lastAppliedBgSig) return;
+  lastAppliedBgSig = sig;
+  document.querySelectorAll(".swatch").forEach(s => s.classList.remove("selected"));
+  if (!bgData || !bgData.value) {
+    box.style.background = "#ffffff";
+    const defaultSwatch = document.querySelector('.swatch[data-bg="#ffffff"]');
+    if (defaultSwatch) defaultSwatch.classList.add("selected");
+    return;
+  }
+  if (bgData.type === "image") {
+    box.style.background = `url("${bgData.value}") center / cover no-repeat`;
+  } else {
+    box.style.background = bgData.value;
+    document.querySelectorAll(".swatch").forEach(s => {
+      if (s.getAttribute("data-bg") === bgData.value) s.classList.add("selected");
+    });
+  }
+}
+
+function syncWallpaperToServer(bgType, bgValue) {
+  const targetRoom = currentRoom;
+  const optimistic = bgValue ? { type: bgType, value: bgValue } : null;
+  bgLockUntil[targetRoom] = Date.now() + 12000;
+  roomBgCache[targetRoom] = optimistic;
+  persistLocalBgCache();
+  lastAppliedBgSig = "";
+  renderWallpaperData(optimistic);
+  setBgSyncStatus("保存中...", false);
+  google.script.run.withSuccessHandler(res => {
+    if (!res || !res.ok) { setBgSyncStatus("⚠ " + ((res && res.error) ? res.error : "サーバー保存失敗"), true); return; }
+    bgLockUntil[targetRoom] = Date.now() + 5000;
+    roomBgCache[targetRoom] = res.wallpaper || null;
+    persistLocalBgCache();
+    if (targetRoom === currentRoom) { lastAppliedBgSig = ""; renderWallpaperData(roomBgCache[targetRoom]); }
+    setBgSyncStatus("✅ 全員に共有しました！", false);
+  }).withFailureHandler(() => { setBgSyncStatus("⚠ 通信エラー", true); }).saveRoomWallpaper(targetRoom, bgType, bgValue);
+}
+
+function setPresetBg(val) { syncWallpaperToServer("color", val); }
+function resetBg() { syncWallpaperToServer("color", ""); }
+
+function uploadBgImage() {
+  const file = document.getElementById("bg-img-input").files[0];
+  if (!file) return;
+  const btn = document.getElementById("bg-img-btn");
+  btn.disabled = true;
+  btn.textContent = "圧縮中...";
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      const scale = Math.min(1, 640 / img.width);
+      canvas.width = img.width * scale;
+      canvas.height = img.height * scale;
+      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+      let dataUrl = canvas.toDataURL("image/jpeg", 0.55);
+      if (dataUrl.length > 46000) dataUrl = canvas.toDataURL("image/jpeg", 0.35);
+      btn.disabled = false;
+      btn.textContent = "🖼️ 画像を共有";
+      syncWallpaperToServer("image", dataUrl);
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+  document.getElementById("bg-img-input").value = "";
+}
+
+function loadLocalJoinedRooms() {
+  try {
+    const savedRooms = JSON.parse(localStorage.getItem("cchat_joined_rooms_v2") || "null");
+    if (Array.isArray(savedRooms) && savedRooms.length > 0) {
+      joinedRooms = savedRooms;
+      if (!joinedRooms.some(r => r.code === "MAIN")) joinedRooms.unshift({ code: "MAIN", name: "全体チャット" });
+      return;
+    }
+  } catch (e) {}
+  joinedRooms = [{ code: "MAIN", name: "全体チャット" }];
+}
+loadLocalJoinedRooms();
+
+try { notifyEnabled = localStorage.getItem("chat_notify") === "true"; } catch (e) {}
+
+const nameInput = document.getElementById("username");
+try {
+  const saved = localStorage.getItem("chat_username") || getActiveProfileName() || "";
+  if (saved) { nameInput.value = saved; myUsedNames.add(saved); primaryReadName = saved; }
+} catch (e) {}
+updateSidebarProfileUI();
+
+nameInput.addEventListener("input", () => {
+  const val = nameInput.value.trim();
+  try { localStorage.setItem("chat_username", val); } catch (e) {}
+  if (val && !primaryReadName) primaryReadName = val;
+  updateSidebarProfileUI();
+  document.getElementById("blocked-banner").style.display = "none";
+});
+
+function closeAllBoxes() {
+  ["create-box", "join-box", "admin-box", "block-list-box"].forEach(id => document.getElementById(id).style.display = "none");
+  ["create-err", "join-err", "admin-msg"].forEach(id => document.getElementById(id).textContent = "");
+}
+
+function toggleBox(targetId) {
+  const target = document.getElementById(targetId);
+  const isOpen = target.style.display === "flex";
+  closeAllBoxes();
+  if (!isOpen) { target.style.display = "flex"; const fi = target.querySelector("input"); if (fi) { fi.value = ""; fi.focus(); } }
+}
+
+function toggleBlockListBox() {
+  const box = document.getElementById("block-list-box");
+  const isOpen = box.style.display === "flex";
+  closeAllBoxes();
+  if (!isOpen) { renderBlockedUsersList(); box.style.display = "flex"; }
+}
+
+function renderBlockedUsersList() {
+  const btn = document.getElementById("block-mgr-btn");
+  btn.textContent = "🚫 ブロック管理 (" + blockedUsers.length + ")";
+  const container = document.getElementById("blocked-users-container");
+  container.innerHTML = "";
+  if (blockedUsers.length === 0) {
+    container.innerHTML = '<div style="font-size:11px; color:#6b7280;">ブロック中のユーザーはいません</div>';
+    return;
+  }
+  blockedUsers.forEach(user => {
+    const row = document.createElement("div");
+    row.className = "blocked-user-row";
+    row.innerHTML = `<span>${escapeHtml(user)}</span><button class="unblock-btn" onclick="unblockUser('${escapeJs(user)}')">解除</button>`;
+    container.appendChild(row);
+  });
+}
+
+function blockUser(targetName) {
+  if (!isAdminMode || !savedAdminCode || !targetName) return;
+  google.script.run.withSuccessHandler(res => {
+    if (res && res.ok) {
+      blockedUsers = res.blockedUsers || [];
+      renderBlockedUsersList();
+      lastRenderSig = "";
+      renderMessages(lastMessagesCache, nameInput.value.trim());
+    }
+  }).adminBlockUser(savedAdminCode, targetName);
+}
+
+function unblockUser(targetName) {
+  if (!isAdminMode || !savedAdminCode || !targetName) return;
+  google.script.run.withSuccessHandler(res => {
+    if (res && res.ok) {
+      blockedUsers = res.blockedUsers || [];
+      renderBlockedUsersList();
+      lastRenderSig = "";
+      renderMessages(lastMessagesCache, nameInput.value.trim());
+    }
+  }).adminUnblockUser(savedAdminCode, targetName);
+}
+
+function deleteMessageByAdmin(msgId) {
+  if (!isAdminMode || !savedAdminCode || !msgId) return;
+  google.script.run.withSuccessHandler(res => {
+    if (res && res.ok) triggerImmediateSync();
+  }).adminDeleteMessage(savedAdminCode, currentRoom, msgId);
+}
+
+function saveJoinedRooms() {
+  if (isAdminMode) return;
+  try { localStorage.setItem("cchat_joined_rooms_v2", JSON.stringify(joinedRooms)); } catch (e) {}
+}
+
+function mergeServerUserRooms(serverRooms) {
+  if (isAdminMode || !Array.isArray(serverRooms) || serverRooms.length === 0) return;
+  let changed = false;
+  serverRooms.forEach(sr => {
+    if (!sr || !sr.code || sr.code === "MAIN") return;
+    if (manuallyRemovedRooms.has(sr.code)) return;
+    const idx = joinedRooms.findIndex(r => r.code === sr.code);
+    if (idx === -1) {
+      joinedRooms.push({ code: sr.code, name: sr.name || sr.code });
+      changed = true;
+    } else if (sr.name && joinedRooms[idx].name !== sr.name) {
+      joinedRooms[idx].name = sr.name;
+      changed = true;
+    }
+  });
+  if (changed) {
+    saveJoinedRooms();
+    renderRoomSidebar();
+    updateRoomHeaderBar();
+  }
+}
+
+function upsertRoomInHistory(code, name) {
+  if (!code) return;
+  if (manuallyRemovedRooms.has(code)) {
+    manuallyRemovedRooms.delete(code);
+    saveManuallyRemovedRooms();
+  }
+  const displayName = (code === "MAIN") ? "全体チャット" : (name || code);
+  const idx = joinedRooms.findIndex(r => r.code === code);
+  if (idx === -1) {
+    joinedRooms.push({ code: code, name: displayName });
+    saveJoinedRooms();
+  } else if (name && joinedRooms[idx].name !== displayName) {
+    joinedRooms[idx].name = displayName;
+    saveJoinedRooms();
+  }
+  renderRoomSidebar();
+  if (code === currentRoom) {
+    updateBgPanelTargetLabel();
+    const bLabel = document.getElementById("board-room-label");
+    if (bLabel) bLabel.textContent = displayName;
+  }
+}
+
+function getRoomDisplayName(code) {
+  if (code === "MAIN") return "全体チャット";
+  const found = joinedRooms.find(r => r.code === code);
+  return found ? found.name : code;
+}
+
+function removeRoomFromHistory(e, code) {
+  if (e) e.stopPropagation();
+  if (code === "MAIN") return;
+  manuallyRemovedRooms.add(code);
+  saveManuallyRemovedRooms();
+  joinedRooms = joinedRooms.filter(r => r.code !== code);
+  delete roomBgCache[code];
+  delete roomMessagesCache[code];
+  persistLocalBgCache();
+  saveJoinedRooms();
+  google.script.run.removeUserRoomHistory(getUserIdentityKeys(), code);
+  if (currentRoom === code) switchRoom("MAIN");
+  else renderRoomSidebar();
+}
+
+function handleAdminBtn() {
+  if (isAdminMode) {
+    isAdminMode = false;
+    savedAdminCode = "";
+    blockedUsers = [];
+    closeAllBoxes();
+    updateBoardAdminUI();
+    document.getElementById("admin-right-panel").classList.remove("visible");
+    document.getElementById("block-mgr-btn").style.display = "none";
+    document.getElementById("sidebar-header").classList.remove("admin-mode");
+    document.getElementById("sidebar-title").textContent = "📋 トーク";
+    const adminBtn = document.getElementById("admin-btn");
+    adminBtn.classList.remove("active");
+    adminBtn.textContent = "👑 管理者";
+    lastBoardSig = "";
+    loadLocalJoinedRooms();
+    renderRoomSidebar();
+    switchRoom("MAIN");
+    return;
+  }
+  toggleBox("admin-box");
+}
+
+function submitAdminCode() {
+  const code = document.getElementById("admin-code-input").value.trim();
+  const msg = document.getElementById("admin-msg");
+  const btn = document.getElementById("admin-submit-btn");
+  if (!code) { msg.textContent = "コードを入力してください"; return; }
+  btn.disabled = true;
+  btn.textContent = "確認中...";
+  msg.textContent = "";
+  google.script.run.withSuccessHandler(res => {
+    btn.disabled = false;
+    btn.textContent = "認証";
+    if (!res || !res.ok) { msg.textContent = "コードが違います"; return; }
+    isAdminMode = true;
+    savedAdminCode = code;
+    joinedRooms = res.rooms || [{ code: "MAIN", name: "全体チャット" }];
+    blockedUsers = res.blockedUsers || [];
+    closeAllBoxes();
+    updateBoardAdminUI();
+    if (res.themeMode) applyVisualTheme(res.themeMode);
+    document.getElementById("admin-right-panel").classList.add("visible");
+    document.getElementById("sidebar-header").classList.add("admin-mode");
+    document.getElementById("sidebar-title").textContent = "👑 (" + (joinedRooms.length - 1) + ")";
+    const adminBtn = document.getElementById("admin-btn");
+    adminBtn.classList.add("active");
+    adminBtn.textContent = "👑 管理者解除";
+    document.getElementById("block-mgr-btn").style.display = "block";
+    renderBlockedUsersList();
+    renderRoomSidebar();
+    updateRoomHeaderBar();
+    lastRenderSig = "";
+    lastBoardSig = "";
+    renderMessages(lastMessagesCache, nameInput.value.trim());
+    triggerImmediateSync();
+  }).withFailureHandler(() => {
+    btn.disabled = false;
+    btn.textContent = "認証";
+    msg.textContent = "通信エラー";
+  }).verifyAdminAndGetRooms(code);
+}
+
+function refreshAdminRooms() {
+  if (!isAdminMode || !savedAdminCode) return;
+  google.script.run.withSuccessHandler(res => {
+    if (res && res.ok && Array.isArray(res.rooms)) {
+      joinedRooms = res.rooms;
+      blockedUsers = res.blockedUsers || [];
+      document.getElementById("sidebar-title").textContent = "👑 (" + (joinedRooms.length - 1) + ")";
+      renderBlockedUsersList();
+      renderRoomSidebar();
+    }
+  }).verifyAdminAndGetRooms(savedAdminCode);
+}
+
+function renderRoomSidebar() {
+  const listEl = document.getElementById("room-list");
+  listEl.innerHTML = "";
+  joinedRooms.forEach(room => {
+    const code = room.code;
+    const name = room.name || code;
+    const item = document.createElement("div");
+    item.className = "room-item" + (code === currentRoom ? " active" : "");
+    item.onclick = () => switchRoom(code, name);
+    const ownerMark = ownedGroupsMap[code] ? "👑 " : "💬 ";
+    const titleHtml = code === "MAIN"
+      ? `<span class="room-item-title">🌐 全体チャット</span>`
+      : `<span class="room-item-title">${ownerMark}${escapeHtml(name)}</span><span class="room-item-sub">合言葉: ${escapeHtml(code)}</span>`;
+    const delHtml = (code === "MAIN" || isAdminMode) ? "" : `<span class="del-room" title="履歴から消す" onclick="removeRoomFromHistory(event, '${code}')">✕</span>`;
+    item.innerHTML = `<div class="room-item-info">${titleHtml}</div>${delHtml}`;
+    listEl.appendChild(item);
+  });
+}
+
+function registerCurrentName(name) {
+  if (!name) return;
+  myUsedNames.add(name);
+  if (!primaryReadName) primaryReadName = name;
+}
+
+function generateRandomCode() {
+  const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+  let part1 = "";
+  for (let i = 0; i < 3; i++) part1 += letters.charAt(Math.floor(Math.random() * letters.length));
+  return part1 + "-" + Math.floor(100 + Math.random() * 900);
+}
+
+function submitCreateRoom() {
+  const inputName = document.getElementById("new-group-name").value;
+  const inputPass = document.getElementById("new-group-pass").value;
+  const errEl = document.getElementById("create-err");
+  const btn = document.getElementById("create-submit-btn");
+  const cleanName = inputName.trim().replace(/[\/\\\?\*\[\]:_]/g, " ").trim();
+  const cleanPass = inputPass.trim().toUpperCase().replace(/[\/\\\?\*\[\]:_\s]/g, "");
+  const finalCode = cleanPass || generateRandomCode();
+  const groupName = cleanName || finalCode;
+  const ownerToken = generateOwnerToken();
+  btn.disabled = true;
+  btn.textContent = "作成中...";
+  errEl.textContent = "";
+  google.script.run.withSuccessHandler(res => {
+    btn.disabled = false;
+    btn.textContent = "作成";
+    if (!res || !res.ok) { errEl.textContent = (res && res.error) ? res.error : "作成失敗"; return; }
+    ownedGroupsMap[res.code] = res.ownerToken || ownerToken;
+    saveOwnedGroupsMap();
+    document.getElementById("new-group-name").value = "";
+    document.getElementById("new-group-pass").value = "";
+    closeAllBoxes();
+    switchRoom(res.code, res.groupName);
+  }).withFailureHandler(() => {
+    btn.disabled = false;
+    btn.textContent = "作成";
+    errEl.textContent = "通信エラー";
+  }).createGroupRoom(finalCode, groupName, ownerToken, getUserIdentityKeys());
+}
+
+function submitJoinRoom() {
+  const input = document.getElementById("join-pass-input").value;
+  const errEl = document.getElementById("join-err");
+  const btn = document.getElementById("join-submit-btn");
+  const cleanCode = input.trim().toUpperCase().replace(/[\/\\\?\*\[\]:_\s]/g, "");
+  if (!cleanCode) { errEl.textContent = "合言葉を入力してください"; return; }
+  btn.disabled = true;
+  btn.textContent = "確認中...";
+  errEl.textContent = "";
+  google.script.run.withSuccessHandler(res => {
+    btn.disabled = false;
+    btn.textContent = "参加";
+    if (!res || !res.exists) { errEl.textContent = "グループがありません"; return; }
+    document.getElementById("join-pass-input").value = "";
+    closeAllBoxes();
+    switchRoom(res.code, res.groupName);
+  }).withFailureHandler(() => {
+    btn.disabled = false;
+    btn.textContent = "参加";
+    errEl.textContent = "通信エラー";
+  }).checkGroupExists(cleanCode, getUserIdentityKeys());
+}
+
+function openRenameBar() {
+  if (currentRoom === "MAIN") return;
+  document.getElementById("passcode-bar").style.display = "none";
+  const bar = document.getElementById("rename-bar");
+  const input = document.getElementById("rename-input");
+  const currentName = getRoomDisplayName(currentRoom);
+  input.value = (currentName === currentRoom) ? "" : currentName;
+  bar.style.display = "flex";
+  input.focus();
+}
+
+function submitRename() {
+  if (currentRoom === "MAIN") return;
+  const cleanName = document.getElementById("rename-input").value.trim().replace(/[\/\\\?\*\[\]:_]/g, " ").trim();
+  if (!cleanName) return;
+  google.script.run.withSuccessHandler(res => {
+    if (res && res.ok) {
+      document.getElementById("rename-bar").style.display = "none";
+      upsertRoomInHistory(currentRoom, res.groupName);
+      updateRoomHeaderBar();
+    }
+  }).renameGroup(currentRoom, cleanName);
+}
+
+function openPasscodeBar() {
+  if (!canManageCurrentPasscode()) return;
+  document.getElementById("rename-bar").style.display = "none";
+  const bar = document.getElementById("passcode-bar");
+  const input = document.getElementById("new-passcode-input");
+  document.getElementById("passcode-err").textContent = "";
+  input.value = currentRoom;
+  bar.style.display = "flex";
+  input.focus();
+  input.select();
+}
+
+function submitChangePasscode() {
+  if (!canManageCurrentPasscode()) return;
+  const input = document.getElementById("new-passcode-input");
+  const errEl = document.getElementById("passcode-err");
+  const btn = document.getElementById("passcode-save-btn");
+  const cleanNext = input.value.trim().toUpperCase().replace(/[\/\\\?\*\[\]:_\s]/g, "");
+  if (!cleanNext || cleanNext === "MAIN") { errEl.textContent = "新しい合言葉を入力してください"; return; }
+  if (cleanNext === currentRoom) { document.getElementById("passcode-bar").style.display = "none"; return; }
+  btn.disabled = true;
+  btn.textContent = "変更中...";
+  errEl.textContent = "";
+  const oldCode = currentRoom;
+  const ownerToken = ownedGroupsMap[oldCode] || "";
+  google.script.run.withSuccessHandler(res => {
+    btn.disabled = false;
+    btn.textContent = "合言葉を変更";
+    if (!res || !res.ok) { errEl.textContent = (res && res.error) ? res.error : "変更失敗"; return; }
+    const newCode = res.newCode;
+    if (ownedGroupsMap[oldCode]) { ownedGroupsMap[newCode] = ownedGroupsMap[oldCode]; delete ownedGroupsMap[oldCode]; saveOwnedGroupsMap(); }
+    if (roomBgCache[oldCode]) { roomBgCache[newCode] = roomBgCache[oldCode]; delete roomBgCache[oldCode]; persistLocalBgCache(); }
+    if (roomMessagesCache[oldCode]) { roomMessagesCache[newCode] = roomMessagesCache[oldCode]; delete roomMessagesCache[oldCode]; }
+    const idx = joinedRooms.findIndex(r => r.code === oldCode);
+    if (idx !== -1) { joinedRooms[idx].code = newCode; joinedRooms[idx].name = res.groupName || joinedRooms[idx].name; saveJoinedRooms(); }
+    document.getElementById("passcode-bar").style.display = "none";
+    currentRoom = newCode;
+    updateRoomHeaderBar();
+    renderRoomSidebar();
+    triggerImmediateSync();
+  }).withFailureHandler(() => {
+    btn.disabled = false;
+    btn.textContent = "合言葉を変更";
+    errEl.textContent = "通信エラー";
+  }).changeGroupPasscode(oldCode, cleanNext, ownerToken, savedAdminCode);
+}
+
+function updateRoomHeaderBar() {
+  const label = document.getElementById("room-label");
+  const codeTag = document.getElementById("room-code-tag");
+  const copyBtn = document.getElementById("copy-room-btn");
+  const renameBtn = document.getElementById("rename-room-btn");
+  const passBtn = document.getElementById("change-pass-btn");
+  const boardLabel = document.getElementById("board-room-label");
+  const dispName = getRoomDisplayName(currentRoom);
+
+  if (boardLabel) boardLabel.textContent = dispName;
+
+  if (currentRoom === "MAIN") {
+    label.textContent = "全体チャット";
+    codeTag.style.display = "none";
+    copyBtn.style.display = "none";
+    renameBtn.style.display = "none";
+    passBtn.style.display = "none";
+    document.getElementById("rename-bar").style.display = "none";
+    document.getElementById("passcode-bar").style.display = "none";
+  } else {
+    label.textContent = dispName;
+    codeTag.textContent = "合言葉: " + currentRoom;
+    codeTag.style.display = "inline-block";
+    copyBtn.style.display = "inline-block";
+    renameBtn.style.display = "inline-block";
+    passBtn.style.display = canManageCurrentPasscode() ? "inline-block" : "none";
+    if (!canManageCurrentPasscode()) document.getElementById("passcode-bar").style.display = "none";
+  }
+  updateBgPanelTargetLabel();
+}
+
+function switchRoom(newRoom, initialName) {
+  const target = newRoom || "MAIN";
+  if (target === currentRoom && lastCount !== -1) return;
+  currentRoom = target;
+  lastRenderSig = "";
+  lastBoardSig = "";
+  lastAppliedBgSig = "";
+  pendingOptimisticMsgs = [];
+  document.getElementById("rename-bar").style.display = "none";
+  document.getElementById("passcode-bar").style.display = "none";
+  upsertRoomInHistory(currentRoom, initialName);
+  updateRoomHeaderBar();
+  renderRoomSidebar();
+  renderWallpaperData(roomBgCache[currentRoom] || null);
+  const cached = roomMessagesCache[currentRoom];
+  if (Array.isArray(cached)) {
+    lastMessagesCache = cached;
+    lastCount = cached.length;
+    updateNightHypeStatus(cached.length);
+    renderMessages(cached, nameInput.value.trim(), true);
+  } else {
+    lastMessagesCache = [];
+    lastCount = -1;
+    updateNightHypeStatus(0);
+    document.getElementById("messages").innerHTML = "";
+  }
+  document.getElementById("room-sync-dot").textContent = "同期中...";
+  triggerImmediateSync();
+}
+
+function copyRoomCode() {
+  if (currentRoom === "MAIN") return;
+  const btn = document.getElementById("copy-room-btn");
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(currentRoom).then(() => {
+      btn.textContent = "✅ コピー完了";
+      setTimeout(() => { btn.textContent = "📋 合言葉コピー"; }, 1800);
+    });
+  }
+}
+
+function updateNotifyBtn() {
+  const btn = document.getElementById("notify-btn");
+  if (notifyEnabled) { btn.textContent = "🔔 通知ON"; btn.classList.add("active"); }
+  else { btn.textContent = "🔕 通知OFF"; btn.classList.remove("active"); }
+}
+updateNotifyBtn();
+
+function toggleNotify() {
+  notifyEnabled = !notifyEnabled;
+  try { localStorage.setItem("chat_notify", notifyEnabled); } catch (e) {}
+  updateNotifyBtn();
+  if (notifyEnabled) {
+    playPing();
+    if ("Notification" in window && Notification.permission === "default") Notification.requestPermission();
+  }
+}
+
+function playPing() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(880, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(1320, ctx.currentTime + 0.12);
+    gain.gain.setValueAtTime(0.15, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.35);
+  } catch (e) {}
+}
+
+function triggerNotification(latestMsg) {
+  if (!notifyEnabled) return;
+  playPing();
+  if (document.hidden) {
+    unreadTabCount++;
+    if (!blinkTimer) {
+      let flag = false;
+      blinkTimer = setInterval(() => {
+        document.title = flag ? `🔴(${unreadTabCount}) 新着！` : BASE_TITLE;
+        flag = !flag;
+      }, 800);
+    }
+    if ("Notification" in window && Notification.permission === "granted") {
+      new Notification("【Cチャット】" + latestMsg.name, { body: latestMsg.type === "IMAGE" ? "📷 画像が送信されました" : latestMsg.text });
+    }
+  }
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) {
+    unreadTabCount = 0;
+    if (blinkTimer) { clearInterval(blinkTimer); blinkTimer = null; }
+    document.title = BASE_TITLE;
+    updateHeaderDate();
+    updateNightPrimeEffect();
+    triggerImmediateSync();
+  }
+});
+
+function checkIsMine(m, currentName) { if (m && typeof m === "object" && m.userId) return m.userId === myUserId; if (m && typeof m === "string") return !!currentName && m === currentName;
+  if (m.isOptimistic) return true;
+  if (mySentIds.has(m.id)) return true;
+  if (currentName && m.name === currentName) return true;
+  if (myUsedNames.has(m.name)) return true;
+  return false;
+}
+
+function scheduleNextLoop(delayMs) {
+  if (loopTimer) clearTimeout(loopTimer);
+  loopTimer = setTimeout(() => { loadMessages(); }, typeof delayMs === "number" ? delayMs : (document.hidden ? 15000 : 2500));
+}
+
+function triggerImmediateSync() {
+  if (loopTimer) clearTimeout(loopTimer);
+  loadMessages();
+}
+
+function loadMessages() {
+  const mySeq = ++fetchSeq;
+  const requestedRoom = currentRoom;
+  const myName = nameInput.value.trim();
+  if (myName) registerCurrentName(myName);
+
+  google.script.run.withSuccessHandler(res => {
+    if (mySeq !== fetchSeq || requestedRoom !== currentRoom) return;
+    document.getElementById("room-sync-dot").textContent = "";
+    if (res.version && res.version !== CURRENT_VERSION) document.getElementById("update-banner").style.display = "block";
+    if (res.themeMode && Date.now() >= themeLockUntil) applyVisualTheme(res.themeMode);
+    if (res.profiles && typeof res.profiles === "object") {
+      serverProfilesMap = res.profiles;
+    }
+    if (Array.isArray(res.userRooms)) {
+      mergeServerUserRooms(res.userRooms);
+    }
+    if (Array.isArray(res.boardPosts)) {
+      renderBoardPosts(res.boardPosts);
+    }
+    if (res.notFound) { removeRoomFromHistory(null, requestedRoom); scheduleNextLoop(500); return; }
+    const isLocked = bgLockUntil[requestedRoom] && Date.now() < bgLockUntil[requestedRoom];
+    if (!isLocked) {
+      if (res.wallpaper && res.wallpaper.value) { roomBgCache[requestedRoom] = res.wallpaper; persistLocalBgCache(); }
+      else if (res.wallpaper === null) { delete roomBgCache[requestedRoom]; persistLocalBgCache(); }
+      renderWallpaperData(roomBgCache[requestedRoom] || null);
+    }
+    if (requestedRoom !== "MAIN" && res.groupName) { upsertRoomInHistory(requestedRoom, res.groupName); updateRoomHeaderBar(); }
+
+    const serverList = res.messages || [];
+    const wasFirstLoad = (lastCount === -1);
+    lastMessagesCache = serverList;
+    saveRoomMessagesCache(requestedRoom, serverList);
+    updateNightHypeStatus(serverList.length + pendingOptimisticMsgs.length);
+    const serverIdSet = new Set(serverList.map(m => m.id));
+    pendingOptimisticMsgs = pendingOptimisticMsgs.filter(pm => {
+      if (pm.room !== requestedRoom) return false;
+      if (pm.serverId && serverIdSet.has(pm.serverId)) return false;
+      if (Date.now() - pm.createdAt > 15000) return false;
+      return true;
+    });
+    if (!wasFirstLoad && serverList.length > lastCount) {
+      const latest = serverList[serverList.length - 1];
+      if (latest && !checkIsMine(latest, myName)) triggerNotification(latest);
+    }
+    lastCount = serverList.length;
+    renderMessages(serverList.concat(pendingOptimisticMsgs), myName, wasFirstLoad);
+    if (!isAdminMode && !document.hidden && (primaryReadName || myName)) {
+      const reader = primaryReadName || myName;
+      const unreadIds = serverList.filter(m => !checkIsMine(m, myName) && !markedReadIds.has(m.id)).map(m => m.id); unreadIds.forEach(id => markedReadIds.add(id));
+      if (unreadIds.length > 0) google.script.run.markAsRead(myUserId, unreadIds, myUserId);
+    }
+    if (isAdminMode) {
+      adminRefreshCounter++;
+      if (adminRefreshCounter >= 5) { adminRefreshCounter = 0; refreshAdminRooms(); }
+    }
+    scheduleNextLoop();
+  }).withFailureHandler(() => {
+    if (mySeq !== fetchSeq) return;
+    document.getElementById("room-sync-dot").textContent = "";
+    scheduleNextLoop(1500);
+  }).getMessagesAndCountRead(requestedRoom, getUserIdentityKeys(), { includeProfiles: (Date.now() - lastProfilesAt > 120000), includeUserRooms: !userRoomsLoaded, recordRoom: !recordedRooms.has(requestedRoom) });
+}
+
+function getIconForSender(senderName, isMine) {
+  if (isMine && userProfile.icon) {
+    return userProfile.icon;
+  }
+  const prof = findProfileBySender(senderName);
+  if (prof && prof.icon) {
+    return prof.icon;
+  }
+  return "";
+}
+
+function buildRenderSig(list, myName) {
+  const profKeys = Object.keys(serverProfilesMap).map(k => {
+    const p = serverProfilesMap[k] || {};
+    return k + ":" + (p.icon ? p.icon.length : 0) + ":" + (p.realName || "") + ":" + (p.fakeName || "");
+  }).join(",");
+  return isAdminMode + "|" + myName + "|" + (userProfile.icon ? userProfile.icon.length : 0) + "|" + profKeys + "|" + blockedUsers.join(",") + "|" +
+    list.map(m => m.id + ":" + (m.readCount || 0) + ":" + (m.isOptimistic ? "1" : "0")).join(";");
+}
+
+function renderMessages(list, myName, forceScrollBottom) {
+  const sig = buildRenderSig(list, myName);
+  if (sig === lastRenderSig) return;
+  lastRenderSig = sig;
+  const box = document.getElementById("messages");
+  const isBottom = forceScrollBottom || (box.scrollHeight - box.scrollTop <= box.clientHeight + 60);
+  box.innerHTML = "";
+  list.forEach(m => {
+    const isMine = checkIsMine(m, myName);
+    const row = document.createElement("div");
+    row.className = "msg-row " + (isMine ? "mine" : "others");
+    const content = m.type === "IMAGE"
+      ? ((m.text && m.text.indexOf("data:image/") === 0) ? `<img src="${escapeAttr(m.text)}" onclick="openModal(this.src)">` : `<span style="font-size:12px; opacity:0.75;">🖼️ 画像を読み込み中...</span>`)
+      : escapeHtml(m.text);
+    const isSenderBlocked = isAdminMode && blockedUsers.includes(m.name);
+    const senderIcon = getIconForSender(m.name, isMine);
+    const avatarTitle = isMine ? "自分のプロフィールを編集" : `${escapeAttr(m.name)}のプロフィールを見る`;
+    const avatarHtml = `<div class="msg-avatar" onclick="openChatUserProfile('${escapeJs(m.name)}', ${isMine})" title="${avatarTitle}">${renderAvatarInnerHtml(senderIcon, m.name)}</div>`;
+
+    let adminToolsHtml = "";
+    if ((isAdminMode || isMine) && !m.isOptimistic) {
+      const blockBtnHtml = (isAdminMode && !isMine) ? (isSenderBlocked
+        ? `<button class="admin-tool-btn blk" onclick="unblockUser('${escapeJs(m.name)}')">🔓 解除</button>`
+        : `<button class="admin-tool-btn blk" onclick="blockUser('${escapeJs(m.name)}')">🚫 ブロック</button>`) : "";
+
+      const delAction = isAdminMode
+        ? `deleteMessageByAdmin('${escapeJs(m.id)}')`
+        : `deleteMyMessage('${escapeJs(m.id)}')`;
+      adminToolsHtml = `<div class="admin-msg-tools"><button class="admin-tool-btn del" onclick="${delAction}">🗑️ 削除</button>${blockBtnHtml}</div>`;
+    }
+
+    const statusLabel = m.isOptimistic
+      ? `<span style="color:#0284c7;">送信中...</span>`
+      : (m.readCount > 0 ? `<span class="read-count" onclick="showReadList('${escapeJs(m.id)}')" style="cursor:pointer; text-decoration:underline;" title="既読した人を見る">既読 ${m.readCount}</span>` : "");
+
+    row.innerHTML = `
+      <div class="msg-with-avatar">
+        ${avatarHtml}
+        <div class="msg-body-col">
+          ${!isMine ? `<div class="sender-line"><span class="sender" onclick="openChatUserProfile('${escapeJs(m.name)}', false)" title="プロフィールを見る">${escapeHtml(m.name)}</span>${isSenderBlocked ? `<span class="blocked-tag">ブロック中</span>` : ""}</div>` : ""}
+          <div class="bubble-wrap"><div class="bubble">${content}</div><div class="meta">${statusLabel}<span>${escapeHtml(m.time)}</span></div></div>
+          ${adminToolsHtml}
+        </div>
+      </div>
+    `;
+    box.appendChild(row);
+  });
+  if (isBottom) box.scrollTop = box.scrollHeight;
+}
+
+function showReadList(msgId) {
+  const roomCode = (typeof currentRoom !== 'undefined') ? currentRoom : "MAIN";
+  const modal = document.getElementById('readers-modal');
+  const listDiv = document.getElementById('readers-list');
+  listDiv.innerHTML = '<div style="color:#666; text-align:center;">読み込み中...</div>';
+  modal.style.display = "flex";
+  google.script.run.withSuccessHandler(function(readers) {
+    listDiv.innerHTML = "";
+    if (readers && readers.length > 0) {
+      readers.forEach(function(name) {
+        const div = document.createElement("div");
+        div.style.padding = "4px 8px";
+        div.style.borderBottom = "1px solid #f3f4f6";
+        div.textContent = "・ " + name;
+        listDiv.appendChild(div);
+      });
+    } else {
+      listDiv.innerHTML = '<div style="color:#666; text-align:center;">まだ情報がありません</div>';
+    }
+  }).withFailureHandler(function() {
+    listDiv.innerHTML = '<div style="color:#b91c1c; text-align:center;">エラーが発生しました</div>';
+  }).getReaders(roomCode, msgId);
+}
+
+function deleteMyMessage(msgId) {
+  const myName = nameInput.value.trim();
+  if (!myName) {
+    alert("削除するには上の枠に名前が入力されている必要があります。");
+    return;
+  }
+  if (!confirm("送信したメッセージを削除しますか？")) return;
+  google.script.run.withSuccessHandler(res => {
+    if (res && res.ok) {
+      triggerImmediateSync();
+    } else {
+      alert(res.error || "削除に失敗しました。");
+    }
+  }).deleteOwnMessage(currentRoom, msgId, myName, myUserId);
+}
+
+function formatNowHHMM() {
+  const d = new Date();
+  const m = d.getMonth() + 1;
+  const day = d.getDate();
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mm = String(d.getMinutes()).padStart(2, "0");
+  return m + "月" + day + "日 " + hh + "時" + mm + "分";
+}
+
+function sendMsg() {
+  const myName = nameInput.value.trim();
+  const input = document.getElementById("msg-input");
+  const text = input.value.trim();
+  if (!myName) return alert("先に上の枠に「名前」を入力するか、左上のプロフィールから設定してください！");
+  if (!text) return;
+  registerCurrentName(myName);
+  input.value = "";
+  playSeasonSendEffect();
+  playNightSparkleBurst();
+  const targetRoom = currentRoom;
+  const tempId = "TMP_" + Date.now() + "_" + Math.random().toString(36).substring(2, 6);
+  const optMsg = { id: tempId, serverId: null, room: targetRoom, type: "TALK", name: myName, text: text, time: formatNowHHMM(), readCount: 0, isOptimistic: true, createdAt: Date.now() };
+  pendingOptimisticMsgs.push(optMsg);
+  updateNightHypeStatus(lastMessagesCache.length + pendingOptimisticMsgs.length);
+  lastRenderSig = "";
+  renderMessages(lastMessagesCache.concat(pendingOptimisticMsgs), myName, true);
+  google.script.run.withSuccessHandler(res => {
+    if (res && res.blocked) {
+      pendingOptimisticMsgs = pendingOptimisticMsgs.filter(m => m.id !== tempId);
+      updateNightHypeStatus(lastMessagesCache.length + pendingOptimisticMsgs.length);
+      lastRenderSig = "";
+      renderMessages(lastMessagesCache.concat(pendingOptimisticMsgs), myName, false);
+      document.getElementById("blocked-banner").style.display = "block";
+      return;
+    }
+    document.getElementById("blocked-banner").style.display = "none";
+    if (res && res.id) { mySentIds.add(res.id); optMsg.serverId = res.id; optMsg.isOptimistic = false; }
+    triggerImmediateSync();
+  }).sendMessage(myName, text, "TALK", targetRoom, getUserIdentityKeys(), myUserId);
+}
+
+function uploadImage() {
+  const myName = nameInput.value.trim();
+  if (!myName) return alert("先に「名前」を入力するか、左上のプロフィールから設定してください！");
+  const file = document.getElementById("img-input").files[0];
+  if (!file) return;
+  registerCurrentName(myName);
+  const targetRoom = currentRoom;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      const scale = Math.min(1, 600 / img.width);
+      canvas.width = img.width * scale;
+      canvas.height = img.height * scale;
+      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.7);
+      playSeasonSendEffect();
+      playNightSparkleBurst();
+      const tempId = "TMP_" + Date.now() + "_" + Math.random().toString(36).substring(2, 6);
+      const optMsg = { id: tempId, serverId: null, room: targetRoom, type: "IMAGE", name: myName, text: dataUrl, time: formatNowHHMM(), readCount: 0, isOptimistic: true, createdAt: Date.now() };
+      pendingOptimisticMsgs.push(optMsg);
+      updateNightHypeStatus(lastMessagesCache.length + pendingOptimisticMsgs.length);
+      lastRenderSig = "";
+      renderMessages(lastMessagesCache.concat(pendingOptimisticMsgs), myName, true);
+      google.script.run.withSuccessHandler(res => {
+        if (res && res.blocked) {
+          pendingOptimisticMsgs = pendingOptimisticMsgs.filter(m => m.id !== tempId);
+          updateNightHypeStatus(lastMessagesCache.length + pendingOptimisticMsgs.length);
+          lastRenderSig = "";
+          renderMessages(lastMessagesCache.concat(pendingOptimisticMsgs), myName, false);
+          document.getElementById("blocked-banner").style.display = "block";
+          return;
+        }
+        document.getElementById("blocked-banner").style.display = "none";
+        if (res && res.id) { mySentIds.add(res.id); optMsg.serverId = res.id; optMsg.isOptimistic = false; }
+        triggerImmediateSync();
+      }).sendMessage(myName, dataUrl, "IMAGE", targetRoom, getUserIdentityKeys(), myUserId);
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+  document.getElementById("img-input").value = "";
+}
+
+function openModal(src) { document.getElementById("modal-img").src = src; document.getElementById("img-modal").style.display = "flex"; }
+function escapeHtml(str) { return String(str).replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s])); }
+function escapeAttr(str) { return String(str).replace(/"/g, "&quot;"); }
+function escapeJs(str) { return String(str).replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/"/g, '\\"'); }
+
+updateBoardAdminUI();
+applyVisualTheme(currentThemeMode);
+renderRoomSidebar();
+renderWallpaperData(roomBgCache[currentRoom] || null);
+if (Array.isArray(roomMessagesCache[currentRoom])) {
+  lastMessagesCache = roomMessagesCache[currentRoom];
+  lastCount = lastMessagesCache.length;
+  updateNightHypeStatus(lastMessagesCache.length);
+  renderMessages(lastMessagesCache, nameInput.value.trim(), true);
+}
+loadMessages();
+</script>
+</body>
+</html>
